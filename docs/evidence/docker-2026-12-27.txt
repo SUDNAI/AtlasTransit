@@ -1,0 +1,16 @@
+atlastransit-p0-check-1a4b6b5571 a7cba5a
+OK  V1–V6, SHA-256, seed rows {'vessels': 1455, 'ais_positions': 52500, 'port_calls': 827, 'port_daily_metrics': 3, 'land_corridor_metrics': 2592, 'land_hub_metrics': 1728, 'land_daily_metrics': 3}
+Docker 29.10.2
+Local runtime backend atlastransit-seed-backend:latest
+Local runtime frontend atlastransit-seed-frontend:latest
+Started in 23.2s
+db running 0 healthy
+redis running 0 healthy
+backend running 0 healthy
+frontend running 0 healthy
+seed exited 0
+OK  Flyway and database {'vessels': 1455, 'ais_positions': 52500, 'port_calls': 827, 'port_daily_metrics': 3, 'land_daily_metrics': 3, 'land_corridor_metrics': 2592, 'land_hub_metrics': 1728}
+OK  USHOU: 3 populated frames, 6 corridors, 4 hubs
+OK  USLAX: 3 populated frames, 6 corridors, 4 hubs
+OK  USNYC: 3 populated frames, 6 corridors, 4 hubs
+PASS atlastransit-p0-check-1a4b6b5571

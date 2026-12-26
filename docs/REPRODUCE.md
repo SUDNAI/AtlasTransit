@@ -2,7 +2,9 @@
 
 ## 1. 最小演示
 
-按 [首页](../README.md) 从仓库根目录启动。默认 Compose 项目名为 atlastransit-p0，使用独立命名卷。首次使用前检查同名项目和端口是否已占用。历史开发环境和历史基准中的端口与本副本不同。
+按 [首页](../README.md) 从仓库根目录启动。默认仅绑定 127.0.0.1，Web、API、PostgreSQL、Redis 端口分别为 28081、28080、55433、16380。首次运行前可参照 [.env.example](../.env.example) 设置 .env 文件，不要共享本地示例凭据。
+
+默认 Compose 项目名为 atlastransit-p0，使用独立命名卷。首次使用前检查同名项目和端口是否已占用。历史开发环境和历史基准中的端口与本副本不同。
 
 | 验收层次 | 方法 | 通过条件 |
 | --- | --- | --- |
@@ -47,3 +49,11 @@ Compose 体验无需以下操作。Python 下载器和从 backend 目录启动�
 ## 4. 实验记录
 
 [性能报告](BENCHMARK.md) 对应早期版本、当时的机器及数据库。不要用本次样本的局部检查代替全量性能实验。测试期间只应使用专用 Redis，避免清理业务缓存。
+
+## 5. 2026-12-27 运行验收记录
+
+[终端输出节选](evidence/docker-2026-12-27.txt) 来自本地源码快照 `a7cba5a`。当时 Docker Hub 请求超时，改用本机已缓存的运行镜像，挂载从该快照重新构建的 Spring Boot JAR、前端 dist 和 Nginx 配置。23.2 秒从 Compose 启动算到服务就绪，不包括依赖下载、源码编译和随后的 API 核查。
+
+[验收脚本](../scripts/accept_docker.py) 针对 macOS Docker Desktop 的 desktop-linux 本机上下文。默认命令为 `bash scripts/accept_docker.sh`。每次分配独立 Compose 项目，核查容器健康、Redis PING、迁移、表行数、首页和三港请求，结束后停止本次容器，保留数据卷和镜像。日志保存在受 Git 忽略的 exports 目录。日常体验使用首页的 Compose 命令即可。
+
+使用 `--offline` 需要已有匹配的镜像，并在 `exports/runtime-<当前 Git 短哈希>/` 下准备当前源码构建的 app.jar 和 dist 目录。该模式验证容器运行和接口，不验证远程镜像拉取或 Dockerfile 构建。普通克隆不会包含预构建产物。
