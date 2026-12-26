@@ -1,0 +1,65 @@
+:root {
+  /* Navigation & Instrument Rail */
+  --surface-topbar: #0F2334;
+  --surface-topbar-hover: #183248;
+  --ink-topbar: #F4F7FA;
+  --ink-topbar-muted: #9BB0C4;
+
+  /* Workspace Surfaces (Daylight Hydrographic Cartography) */
+  --surface-canvas: #F3F5F7;
+  --surface-panel: #FFFFFF;
+  --surface-subtle: #EAEFF3;
+  --surface-elevated: #FFFFFF;
+  --surface-ocean: #DCE6EE;
+
+  /* Typography Inks (all >= 4.5:1 against white/canvas) */
+  --ink-primary: #102130;
+  --ink-secondary: #3E5266;
+  --ink-muted: #5C7083;
+
+  /* Hairline Borders */
+  --border-hairline: #D6DFE6;
+  --border-strong: #B6C4D0;
+
+  /* Primary Maritime Accent */
+  --accent-primary: #0B5D7A;
+  --accent-primary-hover: #084860;
+  --accent-primary-soft: #E5F1F5;
+
+  /* 3-Port Colorblind-Safe Categorical Palette */
+  --port-uslax: #0B5D7A;
+  --port-usnyc: #C45A1C;
+  --port-ushou: #3D6B4F;
+
+  /* Vessel Category Colors */
+  --cat-cargo: #0B6E8C;
+  --cat-tanker: #B83B2A;
+  --cat-passenger: #7A4E9D;
+  --cat-tug: #C97A10;
+  --cat-fishing: #2D7A5E;
+  --cat-pleasure: #4B7AA8;
+  --cat-other: #5E6E7D;
+
+  /* Semantic Statuses */
+  --status-success: #1D6F42;
+  --status-success-bg: #E8F5EE;
+  --status-warning: #9A5B06;
+  --status-warning-bg: #FDF3E3;
+  --status-danger: #B42318;
+  --status-danger-bg: #FDECEC;
+  --status-info: #0B5D7A;
+  --status-info-bg: #E6F2F6;
+
+  /* Elevation */
+  --shadow-floating: 0 4px 14px -2px rgba(15, 35, 52, 0.10), 0 1px 4px rgba(15, 35, 52, 0.06);
+  --shadow-drawer: -4px 0 18px rgba(15, 35, 52, 0.12);
+
+  /* Typography */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+
+  /* Radii & Spacing */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --topbar-height: 48px;
+}

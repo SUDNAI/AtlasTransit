@@ -1,0 +1,341 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sunday.ais.land.LandMapper">
+
+  <select id="selectCorridors" resultType="map">
+    SELECT corridor_code, port_code, name_en, name_zh, mode, road_ref,
+           direction, free_flow_speed_kph, capacity_veh_per_hr, length_km,
+           geometry_source, ST_AsGeoJSON(geom) AS geometry_json
+    FROM land_corridors
+    WHERE port_code = #{portCode}
+    ORDER BY mode, corridor_code
+  </select>
+
+  <select id="selectHubs" resultType="map">
+    SELECT hub_code, port_code, linked_zone_code, name_en, name_zh,
+           hub_type, mode, capacity_teu_per_hr, lon, lat,
+           ST_AsGeoJSON(geom) AS geometry_json
+    FROM land_hubs
+    WHERE port_code = #{portCode}
+    ORDER BY hub_type, hub_code
+  </select>
+
+  <select id="selectCorridorByCode" resultType="map">
+    SELECT corridor_code, port_code, name_en, name_zh, mode, road_ref,
+           direction, free_flow_speed_kph, capacity_veh_per_hr, length_km,
+           geometry_source, ST_AsGeoJSON(geom) AS geometry_json
+    FROM land_corridors
+    WHERE corridor_code = #{corridorCode}
+  </select>
+
+  <select id="selectHubByCode" resultType="map">
+    SELECT hub_code, port_code, linked_zone_code, name_en, name_zh,
+           hub_type, mode, capacity_teu_per_hr, lon, lat,
+           ST_AsGeoJSON(geom) AS geometry_json
+    FROM land_hubs
+    WHERE hub_code = #{hubCode}
+  </select>
+
+  <select id="selectHinterlandBounds" resultType="map">
+    WITH env AS (
+      SELECT ST_Extent(geom) AS ext FROM (
+        SELECT geom FROM port_zones WHERE port_code = #{portCode}
+        UNION ALL
+        SELECT geom FROM land_corridors WHERE port_code = #{portCode}
+        UNION ALL
+        SELECT geom FROM land_hubs WHERE port_code = #{portCode}
+      ) all_geoms
+    )
+    SELECT ST_XMin(ext) AS west, ST_YMin(ext) AS south,
+           ST_XMax(ext) AS east, ST_YMax(ext) AS north
+    FROM env
+    WHERE ext IS NOT NULL
+  </select>
+
+  <select id="selectCorridorPlaybackFrames" resultType="map">
+    SELECT
+      to_timestamp(floor(extract(epoch FROM m.bucket_time) / #{bucketSeconds}) * #{bucketSeconds}) AS bucket_ts,
+      m.corridor_code,
+      ROUND(AVG(m.avg_speed_kph)::numeric, 1)::real AS avg_speed_kph,
+      ROUND(AVG(m.volume_veh_per_hr)::numeric, 0)::integer AS volume_veh_per_hr,
+      ROUND(AVG(m.congestion_index)::numeric, 1)::real AS congestion_index
+    FROM land_corridor_metrics m
+    JOIN land_corridors c ON c.corridor_code = m.corridor_code
+    WHERE m.port_code = #{portCode}
+      AND m.bucket_time &gt;= #{start}
+      AND m.bucket_time &lt; #{end}
+      <if test="modes != null and modes.size() > 0">
+        AND c.mode IN
+        <foreach collection="modes" item="mode" open="(" separator="," close=")">#{mode}</foreach>
+      </if>
+    GROUP BY 1, 2
+    ORDER BY 1, 2
+  </select>
+
+  <select id="selectHubPlaybackFrames" resultType="map">
+    SELECT
+      to_timestamp(floor(extract(epoch FROM m.bucket_time) / #{bucketSeconds}) * #{bucketSeconds}) AS bucket_ts,
+      m.hub_code,
+      ROUND(AVG(m.queue_wait_min)::numeric, 1)::real AS queue_wait_min,
+      ROUND(AVG(m.throughput_teu_per_hr)::numeric, 0)::integer AS throughput_teu_per_hr,
+      ROUND(AVG(m.utilization_pct)::numeric, 1)::real AS utilization_pct,
+      ROUND(AVG(m.congestion_index)::numeric, 1)::real AS congestion_index
+    FROM land_hub_metrics m
+    WHERE m.port_code = #{portCode}
+      AND m.bucket_time &gt;= #{start}
+      AND m.bucket_time &lt; #{end}
+    GROUP BY 1, 2
+    ORDER BY 1, 2
+  </select>
+
+  <select id="selectCorridorProfileSeries" resultType="map">
+    WITH raw_points AS (
+      SELECT bucket_time, avg_speed_kph, volume_veh_per_hr, truck_share_pct,
+             congestion_index, status, source_type,
+             ROW_NUMBER() OVER (ORDER BY bucket_time) AS rn,
+             COUNT(*) OVER () AS total_cnt
+      FROM land_corridor_metrics
+      WHERE corridor_code = #{corridorCode}
+        AND bucket_time &gt;= #{start}
+        AND bucket_time &lt; #{end}
+    )
+    SELECT bucket_time, avg_speed_kph, volume_veh_per_hr, truck_share_pct,
+           congestion_index, status, source_type
+    FROM raw_points
+    WHERE total_cnt &lt;= 288 OR ((rn - 1) % GREATEST(1, CEIL(total_cnt / 288.0)::int)) = 0
+    ORDER BY bucket_time
+  </select>
+
+  <select id="selectHubProfileSeries" resultType="map">
+    WITH raw_points AS (
+      SELECT bucket_time, queue_wait_min, throughput_teu_per_hr,
+             utilization_pct, congestion_index, status, source_type,
+             ROW_NUMBER() OVER (ORDER BY bucket_time) AS rn,
+             COUNT(*) OVER () AS total_cnt
+      FROM land_hub_metrics
+      WHERE hub_code = #{hubCode}
+        AND bucket_time &gt;= #{start}
+        AND bucket_time &lt; #{end}
+    )
+    SELECT bucket_time, queue_wait_min, throughput_teu_per_hr,
+           utilization_pct, congestion_index, status, source_type
+    FROM raw_points
+    WHERE total_cnt &lt;= 288 OR ((rn - 1) % GREATEST(1, CEIL(total_cnt / 288.0)::int)) = 0
+    ORDER BY bucket_time
+  </select>
+
+  <select id="selectLinkedMaritimeSummary" resultType="map">
+    SELECT
+      COUNT(*)::integer AS port_call_count,
+      ROUND(COALESCE(AVG(berth_stay_min), 0)::numeric, 1)::real AS avg_berth_stay_min,
+      ROUND(COALESCE(AVG(anchorage_wait_min), 0)::numeric, 1)::real AS avg_anchorage_wait_min
+    FROM port_calls
+    WHERE port_code = #{portCode}
+      AND entered_at &lt; #{end}
+      AND exited_at &gt;= #{start}
+  </select>
+
+  <select id="selectSeaLandOverview" resultType="map">
+    WITH sea AS (
+      SELECT port_code,
+             ROUND(AVG(congestion_index)::numeric, 1)::real AS sea_congestion_index,
+             ROUND(AVG(avg_anchorage_wait_min)::numeric, 1)::real AS avg_anchorage_wait_min,
+             ROUND(AVG(berthed_vessels)::numeric, 1)::real AS avg_berthed_vessels
+      FROM port_daily_metrics
+      WHERE metric_date &gt;= #{startDate} AND metric_date &lt;= #{endDate}
+      GROUP BY port_code
+    ),
+    land AS (
+      SELECT port_code,
+             ROUND(AVG(avg_corridor_congestion)::numeric, 1)::real AS land_congestion_index,
+             ROUND(AVG(highway_congestion_index)::numeric, 1)::real AS highway_congestion_index,
+             ROUND(AVG(rail_utilization_pct)::numeric, 1)::real AS rail_utilization_pct,
+             ROUND(AVG(avg_gate_queue_min)::numeric, 1)::real AS avg_gate_queue_min,
+             ROUND(MAX(peak_gate_queue_min)::numeric, 1)::real AS peak_gate_queue_min,
+             ROUND(AVG(rail_mode_share_pct)::numeric, 1)::real AS rail_mode_share_pct,
+             ROUND(AVG(sea_land_lag_hours)::numeric, 1)::real AS sea_land_lag_hours
+      FROM land_daily_metrics
+      WHERE metric_date &gt;= #{startDate} AND metric_date &lt;= #{endDate}
+      GROUP BY port_code
+    )
+    SELECT p.port_code, p.name_zh,
+           COALESCE(s.sea_congestion_index, 0) AS sea_congestion_index,
+           COALESCE(s.avg_anchorage_wait_min, 0) AS avg_anchorage_wait_min,
+           COALESCE(s.avg_berthed_vessels, 0) AS avg_berthed_vessels,
+           COALESCE(l.land_congestion_index, 0) AS land_congestion_index,
+           COALESCE(l.highway_congestion_index, 0) AS highway_congestion_index,
+           COALESCE(l.rail_utilization_pct, 0) AS rail_utilization_pct,
+           COALESCE(l.avg_gate_queue_min, 0) AS avg_gate_queue_min,
+           COALESCE(l.peak_gate_queue_min, 0) AS peak_gate_queue_min,
+           COALESCE(l.rail_mode_share_pct, 0) AS rail_mode_share_pct,
+           COALESCE(l.sea_land_lag_hours, 4.0) AS sea_land_lag_hours
+    FROM ports p
+    LEFT JOIN sea s ON s.port_code = p.port_code
+    LEFT JOIN land l ON l.port_code = p.port_code
+    WHERE s.port_code IS NOT NULL OR l.port_code IS NOT NULL
+    ORDER BY p.port_code
+  </select>
+
+  <select id="selectPortSeaLandDaily" resultType="map">
+    SELECT
+      COALESCE(s.metric_date, l.metric_date) AS metric_date,
+      COALESCE(s.congestion_index, 0) AS sea_congestion_index,
+      COALESCE(s.berthed_vessels, 0) AS berthed_vessels,
+      COALESCE(l.avg_corridor_congestion, 0) AS land_congestion_index,
+      COALESCE(l.highway_congestion_index, 0) AS highway_congestion_index,
+      COALESCE(l.rail_utilization_pct, 0) AS rail_utilization_pct,
+      COALESCE(l.avg_gate_queue_min, 0) AS avg_gate_queue_min,
+      COALESCE(l.peak_gate_queue_min, 0) AS peak_gate_queue_min,
+      COALESCE(l.rail_mode_share_pct, 0) AS rail_mode_share_pct,
+      COALESCE(l.total_freight_volume, 0) AS total_freight_volume
+    FROM (
+      SELECT metric_date, congestion_index, berthed_vessels
+      FROM port_daily_metrics
+      WHERE port_code = #{portCode} AND metric_date &gt;= #{startDate} AND metric_date &lt;= #{endDate}
+    ) s
+    FULL OUTER JOIN (
+      SELECT metric_date, avg_corridor_congestion, highway_congestion_index,
+             rail_utilization_pct, avg_gate_queue_min, peak_gate_queue_min,
+             rail_mode_share_pct, total_freight_volume
+      FROM land_daily_metrics
+      WHERE port_code = #{portCode} AND metric_date &gt;= #{startDate} AND metric_date &lt;= #{endDate}
+    ) l ON l.metric_date = s.metric_date
+    ORDER BY 1
+  </select>
+
+  <select id="selectTopBottleneckCorridors" resultType="map">
+    SELECT c.corridor_code, c.name_en, c.name_zh, c.mode, c.road_ref,
+           c.free_flow_speed_kph, c.capacity_veh_per_hr,
+           ROUND(AVG(m.avg_speed_kph)::numeric, 1)::real AS avg_speed_kph,
+           ROUND(AVG(m.volume_veh_per_hr)::numeric, 0)::integer AS avg_volume_veh_per_hr,
+           ROUND(AVG(m.congestion_index)::numeric, 1)::real AS avg_congestion_index,
+           ROUND(MAX(m.congestion_index)::numeric, 1)::real AS peak_congestion_index
+    FROM land_corridor_metrics m
+    JOIN land_corridors c ON c.corridor_code = m.corridor_code
+    WHERE m.port_code = #{portCode}
+      AND m.bucket_time &gt;= #{start}
+      AND m.bucket_time &lt; #{end}
+    GROUP BY c.corridor_code, c.name_en, c.name_zh, c.mode, c.road_ref,
+             c.free_flow_speed_kph, c.capacity_veh_per_hr
+    ORDER BY avg_congestion_index DESC, c.corridor_code
+    LIMIT #{limit}
+  </select>
+
+  <select id="selectTopBottleneckHubs" resultType="map">
+    SELECT h.hub_code, h.name_en, h.name_zh, h.hub_type, h.mode,
+           h.capacity_teu_per_hr,
+           ROUND(AVG(m.queue_wait_min)::numeric, 1)::real AS avg_queue_wait_min,
+           ROUND(MAX(m.queue_wait_min)::numeric, 1)::real AS peak_queue_wait_min,
+           ROUND(AVG(m.utilization_pct)::numeric, 1)::real AS avg_utilization_pct,
+           ROUND(AVG(m.congestion_index)::numeric, 1)::real AS avg_congestion_index
+    FROM land_hub_metrics m
+    JOIN land_hubs h ON h.hub_code = m.hub_code
+    WHERE m.port_code = #{portCode}
+      AND m.bucket_time &gt;= #{start}
+      AND m.bucket_time &lt; #{end}
+    GROUP BY h.hub_code, h.name_en, h.name_zh, h.hub_type, h.mode, h.capacity_teu_per_hr
+    ORDER BY avg_queue_wait_min DESC, h.hub_code
+    LIMIT #{limit}
+  </select>
+
+  <select id="countCorridorRowsForDate" resultType="long">
+    SELECT COUNT(*) FROM land_corridor_metrics
+    WHERE port_code = #{portCode}
+      AND bucket_time &gt;= CAST(#{metricDate}::text || ' 00:00:00+00' AS timestamptz)
+      AND bucket_time &lt; CAST((#{metricDate}::date + 1)::text || ' 00:00:00+00' AS timestamptz)
+  </select>
+
+  <select id="countHubRowsForDate" resultType="long">
+    SELECT COUNT(*) FROM land_hub_metrics
+    WHERE port_code = #{portCode}
+      AND bucket_time &gt;= CAST(#{metricDate}::text || ' 00:00:00+00' AS timestamptz)
+      AND bucket_time &lt; CAST((#{metricDate}::date + 1)::text || ' 00:00:00+00' AS timestamptz)
+  </select>
+
+  <insert id="upsertLandDailyForDate">
+    WITH corr_daily AS (
+      SELECT
+        m.port_code,
+        CAST(#{metricDate} AS date) AS metric_date,
+        AVG(m.congestion_index)::real AS avg_corridor_congestion,
+        AVG(m.congestion_index) FILTER (WHERE c.mode = 'HIGHWAY')::real AS highway_congestion_index,
+        AVG(m.volume_veh_per_hr * 100.0 / GREATEST(1, c.capacity_veh_per_hr))
+          FILTER (WHERE c.mode = 'RAIL')::real AS rail_utilization_pct,
+        SUM(CASE WHEN c.mode = 'HIGHWAY' THEN m.volume_veh_per_hr * (m.truck_share_pct / 100.0)
+                 ELSE m.volume_veh_per_hr * 18.0 END)::bigint AS total_freight_volume,
+        SUM(CASE WHEN c.mode = 'RAIL' THEN m.volume_veh_per_hr * 18.0 ELSE 0 END)::double precision AS rail_eq,
+        SUM(CASE WHEN c.mode = 'HIGHWAY' THEN m.volume_veh_per_hr * (m.truck_share_pct / 100.0)
+                 ELSE m.volume_veh_per_hr * 18.0 END)::double precision AS total_eq
+      FROM land_corridor_metrics m
+      JOIN land_corridors c ON c.corridor_code = m.corridor_code
+      WHERE m.port_code = #{portCode}
+        AND m.bucket_time &gt;= CAST(#{metricDate}::text || ' 00:00:00+00' AS timestamptz)
+        AND m.bucket_time &lt; CAST((#{metricDate}::date + 1)::text || ' 00:00:00+00' AS timestamptz)
+      GROUP BY m.port_code
+    ),
+    corr_top AS (
+      SELECT corridor_code AS bottleneck_corridor_code
+      FROM land_corridor_metrics
+      WHERE port_code = #{portCode}
+        AND bucket_time &gt;= CAST(#{metricDate}::text || ' 00:00:00+00' AS timestamptz)
+        AND bucket_time &lt; CAST((#{metricDate}::date + 1)::text || ' 00:00:00+00' AS timestamptz)
+      GROUP BY corridor_code
+      ORDER BY AVG(congestion_index) DESC, corridor_code
+      LIMIT 1
+    ),
+    hub_daily AS (
+      SELECT
+        AVG(queue_wait_min)::real AS avg_gate_queue_min,
+        MAX(queue_wait_min)::real AS peak_gate_queue_min
+      FROM land_hub_metrics
+      WHERE port_code = #{portCode}
+        AND bucket_time &gt;= CAST(#{metricDate}::text || ' 00:00:00+00' AS timestamptz)
+        AND bucket_time &lt; CAST((#{metricDate}::date + 1)::text || ' 00:00:00+00' AS timestamptz)
+    ),
+    hub_top AS (
+      SELECT hub_code AS bottleneck_hub_code
+      FROM land_hub_metrics
+      WHERE port_code = #{portCode}
+        AND bucket_time &gt;= CAST(#{metricDate}::text || ' 00:00:00+00' AS timestamptz)
+        AND bucket_time &lt; CAST((#{metricDate}::date + 1)::text || ' 00:00:00+00' AS timestamptz)
+      GROUP BY hub_code
+      ORDER BY AVG(queue_wait_min) DESC, hub_code
+      LIMIT 1
+    )
+    INSERT INTO land_daily_metrics (
+      port_code, metric_date, avg_corridor_congestion, highway_congestion_index,
+      rail_utilization_pct, avg_gate_queue_min, peak_gate_queue_min,
+      total_freight_volume, rail_mode_share_pct,
+      bottleneck_corridor_code, bottleneck_hub_code, sea_land_lag_hours, computed_at
+    )
+    SELECT
+      cd.port_code,
+      cd.metric_date,
+      ROUND(COALESCE(cd.avg_corridor_congestion, 0)::numeric, 1)::real,
+      ROUND(COALESCE(cd.highway_congestion_index, 0)::numeric, 1)::real,
+      ROUND(LEAST(100.0, COALESCE(cd.rail_utilization_pct, 0))::numeric, 1)::real,
+      ROUND(COALESCE(hd.avg_gate_queue_min, 0)::numeric, 1)::real,
+      ROUND(COALESCE(hd.peak_gate_queue_min, 0)::numeric, 1)::real,
+      COALESCE(cd.total_freight_volume, 0)::integer,
+      ROUND((CASE WHEN cd.total_eq &gt; 0 THEN (cd.rail_eq / cd.total_eq) * 100.0 ELSE 0.0 END)::numeric, 1)::real,
+      (SELECT bottleneck_corridor_code FROM corr_top),
+      (SELECT bottleneck_hub_code FROM hub_top),
+      CASE cd.port_code WHEN 'USLAX' THEN 5.0 WHEN 'USNYC' THEN 4.5 ELSE 4.0 END,
+      NOW()
+    FROM corr_daily cd
+    CROSS JOIN hub_daily hd
+    ON CONFLICT (port_code, metric_date) DO UPDATE SET
+      avg_corridor_congestion = EXCLUDED.avg_corridor_congestion,
+      highway_congestion_index = EXCLUDED.highway_congestion_index,
+      rail_utilization_pct = EXCLUDED.rail_utilization_pct,
+      avg_gate_queue_min = EXCLUDED.avg_gate_queue_min,
+      peak_gate_queue_min = EXCLUDED.peak_gate_queue_min,
+      total_freight_volume = EXCLUDED.total_freight_volume,
+      rail_mode_share_pct = EXCLUDED.rail_mode_share_pct,
+      bottleneck_corridor_code = EXCLUDED.bottleneck_corridor_code,
+      bottleneck_hub_code = EXCLUDED.bottleneck_hub_code,
+      sea_land_lag_hours = EXCLUDED.sea_land_lag_hours,
+      computed_at = NOW()
+  </insert>
+
+</mapper>

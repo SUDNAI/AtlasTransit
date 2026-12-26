@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sunday.ais.playback.PlaybackMapper">
+    <select id="selectFramePoints" resultType="map">
+        SELECT bucket_ts, mmsi, lon, lat, sog, cog, heading, nav_status,
+               vessel_name, vessel_category, length, width, draft
+        FROM (
+            SELECT DISTINCT ON (bucket_ts, p.mmsi)
+                   to_timestamp(floor(extract(epoch from p.base_date_time) / #{bucketSeconds})
+                       * #{bucketSeconds}) AS bucket_ts,
+                   p.mmsi, p.lon, p.lat, p.sog, p.cog, p.heading, p.nav_status,
+                   v.vessel_name, v.vessel_category, v.length, v.width, v.draft
+            FROM ais_positions p
+            JOIN vessels v ON v.mmsi = p.mmsi
+            WHERE p.port_code = #{portCode}
+              AND p.base_date_time &gt;= #{start}
+              AND p.base_date_time &lt; #{end}
+            <if test="categories != null and categories.size() > 0">
+                AND v.vessel_category IN
+                <foreach collection="categories" item="category" open="(" separator="," close=")">
+                    #{category}
+                </foreach>
+            </if>
+            <if test="minSog != null">AND p.sog &gt;= #{minSog}</if>
+            <if test="maxSog != null">AND p.sog &lt;= #{maxSog}</if>
+            ORDER BY bucket_ts, p.mmsi, p.base_date_time DESC
+        ) latest
+        ORDER BY bucket_ts, mmsi
+    </select>
+</mapper>

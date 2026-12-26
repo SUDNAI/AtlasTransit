@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sunday.ais.job.AsyncJobMapper">
+  <sql id="jobFields">job_id, user_id, job_type, idempotency_key, status,
+    progress_pct, params::text AS params_json, result_summary::text AS result_summary_json,
+    artifact_path, error_message, created_at, updated_at, finished_at</sql>
+  <select id="find" resultType="map">
+    SELECT <include refid="jobFields"/> FROM async_jobs WHERE job_id = #{jobId}
+  </select>
+  <select id="findByIdempotency" resultType="map">
+    SELECT <include refid="jobFields"/> FROM async_jobs
+    WHERE user_id = #{userId} AND idempotency_key = #{key}
+  </select>
+  <select id="count" resultType="long">
+    SELECT COUNT(*) FROM async_jobs WHERE user_id = #{userId}
+  </select>
+  <select id="list" resultType="map">
+    SELECT <include refid="jobFields"/> FROM async_jobs WHERE user_id = #{userId}
+    ORDER BY created_at DESC, job_id DESC LIMIT #{limit} OFFSET #{offset}
+  </select>
+  <select id="unfinished" resultType="map">
+    SELECT <include refid="jobFields"/> FROM async_jobs
+    WHERE status IN ('PENDING', 'RUNNING') ORDER BY created_at, job_id
+  </select>
+  <insert id="insert">
+    INSERT INTO async_jobs(job_id, user_id, job_type, idempotency_key, status, params)
+    VALUES (#{jobId}, #{userId}, #{jobType}, #{key}, 'PENDING', CAST(#{paramsJson} AS jsonb))
+  </insert>
+  <update id="update">
+    UPDATE async_jobs SET status = #{status}, progress_pct = #{progressPct},
+      result_summary = CAST(#{resultSummary} AS jsonb), artifact_path = #{artifactPath},
+      error_message = #{errorMessage}, updated_at = NOW(),
+      finished_at = CASE WHEN #{terminal} THEN NOW() ELSE NULL END
+    WHERE job_id = #{jobId}
+  </update>
+  <sql id="scanFilter">
+    p.port_code = #{portCode} AND p.base_date_time &gt;= #{start}
+    AND p.base_date_time &lt; #{end}
+    AND p.geom &amp;&amp; ST_SetSRID(ST_GeomFromGeoJSON(#{geometry}), 4326)
+    AND ST_Within(p.geom, ST_SetSRID(ST_GeomFromGeoJSON(#{geometry}), 4326))
+    <if test="categories != null and categories.size() > 0">
+      AND v.vessel_category IN
+      <foreach collection="categories" item="category" open="(" separator="," close=")">#{category}</foreach>
+    </if>
+  </sql>
+  <select id="scanCounts" resultType="map">
+    SELECT COUNT(*) AS matched_point_count, COUNT(DISTINCT p.mmsi) AS unique_vessel_count
+    FROM ais_positions p LEFT JOIN vessels v ON v.mmsi = p.mmsi
+    WHERE <include refid="scanFilter"/>
+  </select>
+  <select id="scanTop" resultType="map">
+    SELECT p.mmsi, MAX(v.vessel_name) AS vessel_name,
+      COALESCE(MAX(v.vessel_category), 'OTHER') AS vessel_category,
+      COUNT(*) AS point_count, ROUND(AVG(p.sog)::numeric, 2) AS avg_sog
+    FROM ais_positions p LEFT JOIN vessels v ON v.mmsi = p.mmsi
+    WHERE <include refid="scanFilter"/>
+    GROUP BY p.mmsi ORDER BY point_count DESC, p.mmsi LIMIT 20
+  </select>
+  <select id="scanLandCorridors" resultType="map">
+    SELECT c.corridor_code, c.name_zh, c.mode,
+           ROUND(COALESCE(AVG(m.congestion_index), 0)::numeric, 1)::real AS avg_congestion_index,
+           ROUND(COALESCE(AVG(m.avg_speed_kph), c.free_flow_speed_kph)::numeric, 1)::real AS avg_speed_kph
+    FROM land_corridors c
+    LEFT JOIN land_corridor_metrics m
+      ON m.corridor_code = c.corridor_code
+     AND m.port_code = c.port_code
+     AND m.bucket_time &gt;= #{start}
+     AND m.bucket_time &lt; #{end}
+    WHERE c.port_code = #{portCode}
+      AND c.geom &amp;&amp; ST_SetSRID(ST_GeomFromGeoJSON(#{geometry}), 4326)
+      AND ST_Intersects(c.geom, ST_SetSRID(ST_GeomFromGeoJSON(#{geometry}), 4326))
+    GROUP BY c.corridor_code, c.name_zh, c.mode, c.free_flow_speed_kph
+    ORDER BY avg_congestion_index DESC, c.corridor_code
+  </select>
+  <select id="scanLandHubs" resultType="map">
+    SELECT h.hub_code, h.name_zh, h.hub_type,
+           ROUND(COALESCE(AVG(m.queue_wait_min), 0)::numeric, 1)::real AS avg_queue_wait_min,
+           ROUND(COALESCE(MAX(m.queue_wait_min), 0)::numeric, 1)::real AS max_queue_wait_min
+    FROM land_hubs h
+    LEFT JOIN land_hub_metrics m
+      ON m.hub_code = h.hub_code
+     AND m.port_code = h.port_code
+     AND m.bucket_time &gt;= #{start}
+     AND m.bucket_time &lt; #{end}
+    WHERE h.port_code = #{portCode}
+      AND h.geom &amp;&amp; ST_SetSRID(ST_GeomFromGeoJSON(#{geometry}), 4326)
+      AND ST_Intersects(h.geom, ST_SetSRID(ST_GeomFromGeoJSON(#{geometry}), 4326))
+    GROUP BY h.hub_code, h.name_zh, h.hub_type
+    ORDER BY max_queue_wait_min DESC, h.hub_code
+  </select>
+  <select id="exportRows" resultType="map">
+    <choose>
+      <when test="dataset == 'POSITIONS'">
+        SELECT p.port_code, p.mmsi, p.base_date_time AS event_time,
+          p.lon, p.lat, p.sog, p.cog, p.heading, p.nav_status,
+          v.vessel_name, COALESCE(v.vessel_category, 'OTHER') AS vessel_category,
+          NULL::text AS stay_type, NULL::integer AS anchorage_wait_min,
+          NULL::integer AS berth_stay_min
+        FROM ais_positions p LEFT JOIN vessels v ON v.mmsi = p.mmsi
+        WHERE p.port_code = #{portCode} AND p.base_date_time &gt;= #{start}
+          AND p.base_date_time &lt; #{end}
+          <if test="mmsi != null">AND p.mmsi = #{mmsi}</if>
+          <if test="categories != null and categories.size() > 0">
+            AND v.vessel_category IN
+            <foreach collection="categories" item="category" open="(" separator="," close=")">#{category}</foreach>
+          </if>
+        ORDER BY p.base_date_time, p.mmsi LIMIT 200001
+      </when>
+      <when test="dataset == 'LAND_CORRIDOR_METRICS'">
+        SELECT m.port_code, m.corridor_code, c.name_en AS corridor_name, c.mode,
+               m.bucket_time AS event_time, m.avg_speed_kph, m.volume_veh_per_hr,
+               m.truck_share_pct, m.congestion_index, m.status, m.source_type,
+               ST_AsGeoJSON(c.geom) AS geometry_json
+        FROM land_corridor_metrics m
+        JOIN land_corridors c ON c.corridor_code = m.corridor_code
+        WHERE m.port_code = #{portCode}
+          AND m.bucket_time &gt;= #{start}
+          AND m.bucket_time &lt; #{end}
+        ORDER BY m.bucket_time, m.corridor_code LIMIT 200001
+      </when>
+      <when test="dataset == 'LAND_HUB_METRICS'">
+        SELECT m.port_code, m.hub_code, h.name_en AS hub_name, h.hub_type,
+               m.bucket_time AS event_time, m.queue_wait_min, m.throughput_teu_per_hr,
+               m.utilization_pct, m.congestion_index, m.status, m.source_type,
+               h.lon, h.lat
+        FROM land_hub_metrics m
+        JOIN land_hubs h ON h.hub_code = m.hub_code
+        WHERE m.port_code = #{portCode}
+          AND m.bucket_time &gt;= #{start}
+          AND m.bucket_time &lt; #{end}
+        ORDER BY m.bucket_time, m.hub_code LIMIT 200001
+      </when>
+      <otherwise>
+        SELECT c.port_code, c.mmsi, c.entered_at AS event_time,
+          pos.lon, pos.lat, NULL::real AS sog, NULL::real AS cog,
+          NULL::smallint AS heading, NULL::smallint AS nav_status,
+          v.vessel_name, c.vessel_category, c.stay_type,
+          c.anchorage_wait_min, c.berth_stay_min
+        FROM port_calls c LEFT JOIN vessels v ON v.mmsi = c.mmsi
+        LEFT JOIN LATERAL (
+          SELECT p.lon, p.lat FROM ais_positions p
+          WHERE p.port_code = c.port_code AND p.mmsi = c.mmsi
+            AND p.base_date_time &gt;= c.entered_at AND p.base_date_time &lt;= c.exited_at
+          ORDER BY p.base_date_time LIMIT 1
+        ) pos ON TRUE
+        WHERE c.port_code = #{portCode} AND c.entered_at &gt;= #{start}
+          AND c.entered_at &lt; #{end}
+          <if test="mmsi != null">AND c.mmsi = #{mmsi}</if>
+          <if test="categories != null and categories.size() > 0">
+            AND c.vessel_category IN
+            <foreach collection="categories" item="category" open="(" separator="," close=")">#{category}</foreach>
+          </if>
+        ORDER BY c.entered_at, c.mmsi LIMIT 200001
+      </otherwise>
+    </choose>
+  </select>
+</mapper>

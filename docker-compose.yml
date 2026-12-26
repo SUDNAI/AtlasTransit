@@ -1,0 +1,98 @@
+name: atlastransit-p0
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    # The specified PostGIS tag is published for amd64; Docker Desktop emulates it on Apple silicon.
+    platform: linux/amd64
+    environment:
+      POSTGRES_DB: atlas_transit
+      POSTGRES_USER: atlas
+      POSTGRES_PASSWORD: ${ATLAS_DB_PASSWORD:-atlas_local_seed_only}
+    ports:
+      - "127.0.0.1:${ATLAS_DB_PORT:-55433}:5432"
+    volumes:
+      - atlas_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U atlas -d atlas_transit"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:${ATLAS_REDIS_PORT:-16380}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      DB_URL: jdbc:postgresql://db:5432/atlas_transit
+      DB_USERNAME: atlas
+      DB_PASSWORD: ${ATLAS_DB_PASSWORD:-atlas_local_seed_only}
+      REDIS_HOST: redis
+      JWT_SECRET: ${ATLAS_JWT_SECRET:-AtlasTransitLocalSeedSecretChangeForPublicDeployment2026}
+      CORS_ALLOWED_ORIGINS: http://localhost:${ATLAS_WEB_PORT:-28081},http://127.0.0.1:${ATLAS_WEB_PORT:-28081}
+      ATLAS_EXPORT_DIR: /app/exports
+      AEROMARINE_DATA_ROOT: /app/data
+      AEROMARINE_DOWNLOAD_ROOT: /app/data
+    ports:
+      - "127.0.0.1:${ATLAS_API_PORT:-28080}:8080"
+    volumes:
+      - ./data:/app/data:ro
+      - atlas_exports:/app/exports
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+
+  seed:
+    image: postgis/postgis:16-3.4
+    platform: linux/amd64
+    environment:
+      PGPASSWORD: ${ATLAS_DB_PASSWORD:-atlas_local_seed_only}
+    volumes:
+      - ./scripts/etl/seed_sample.sql.gz:/seed/seed_sample.sql.gz:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    command:
+      - sh
+      - -ec
+      - |
+        gzip -t /seed/seed_sample.sql.gz
+        gzip -dc /seed/seed_sample.sql.gz | psql -q -v ON_ERROR_STOP=1 -h db -U atlas -d atlas_transit
+        psql -v ON_ERROR_STOP=1 -At -h db -U atlas -d atlas_transit -c "SELECT 'seed_positions=' || (SELECT COUNT(*) FROM ais_positions) || ', seed_calls=' || (SELECT COUNT(*) FROM port_calls) || ', seed_metrics=' || (SELECT COUNT(*) FROM port_daily_metrics) || ', seed_land_corridor_metrics=' || (SELECT COUNT(*) FROM land_corridor_metrics) || ', seed_land_hub_metrics=' || (SELECT COUNT(*) FROM land_hub_metrics) || ', seed_land_daily_metrics=' || (SELECT COUNT(*) FROM land_daily_metrics)"
+    restart: "no"
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "127.0.0.1:${ATLAS_WEB_PORT:-28081}:80"
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  atlas_postgres:
+  atlas_exports:

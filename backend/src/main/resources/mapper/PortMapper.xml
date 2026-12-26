@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sunday.ais.port.PortMapper">
+    <select id="selectPortsWithRange" resultType="map">
+        SELECT p.port_code, p.name_en, p.name_zh, p.timezone,
+               p.bbox_west, p.bbox_south, p.bbox_east, p.bbox_north,
+               p.center_lon, p.center_lat, p.default_zoom,
+               (SELECT MIN(a.base_date_time) FROM ais_positions a
+                WHERE a.port_code = p.port_code) AS first_seen_at,
+               (SELECT MAX(a.base_date_time) FROM ais_positions a
+                WHERE a.port_code = p.port_code) AS last_seen_at
+        FROM ports p
+        ORDER BY p.port_code
+    </select>
+
+    <select id="existsPort" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM ports WHERE port_code = #{portCode})
+    </select>
+
+    <select id="selectZones" resultType="map">
+        SELECT port_code, zone_code, zone_name, zone_type,
+               ST_AsGeoJSON(geom) AS geometry_json
+        FROM port_zones
+        WHERE port_code = #{portCode}
+        ORDER BY CASE zone_type
+            WHEN 'PORT_BOUNDARY' THEN 1
+            WHEN 'ANCHORAGE' THEN 2
+            WHEN 'BERTH_AREA' THEN 3
+            ELSE 4 END, zone_code
+    </select>
+</mapper>

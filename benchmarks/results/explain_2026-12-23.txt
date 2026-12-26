@@ -1,0 +1,193 @@
+Timing is on.
+SET
+Time: 0.544 ms
+SET
+Time: 0.037 ms
+SET
+Time: 0.026 ms
+DATASET AND INDEXES
+ positions
+-----------
+  71536065
+(1 row)
+
+Time: 4682.697 ms (00:04.683)
+        relname        | relation_size
+-----------------------+---------------
+ ais_positions_2024_06 | 2779 MB
+ ais_positions_2024_07 | 2926 MB
+ ais_positions_2024_08 | 2893 MB
+(3 rows)
+
+Time: 7.935 ms
+       tablename       |                     indexname                      |                                                                  indexdef
+-----------------------+----------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------
+ ais_positions_2024_07 | ais_positions_2024_07_geom_idx                     | CREATE INDEX ais_positions_2024_07_geom_idx ON public.ais_positions_2024_07 USING gist (geom)
+ ais_positions_2024_07 | ais_positions_2024_07_mmsi_base_date_time_idx      | CREATE INDEX ais_positions_2024_07_mmsi_base_date_time_idx ON public.ais_positions_2024_07 USING btree (mmsi, base_date_time)
+ ais_positions_2024_07 | ais_positions_2024_07_pkey                         | CREATE UNIQUE INDEX ais_positions_2024_07_pkey ON public.ais_positions_2024_07 USING btree (port_code, mmsi, bucket_minute, base_date_time)
+ ais_positions_2024_07 | ais_positions_2024_07_port_code_base_date_time_idx | CREATE INDEX ais_positions_2024_07_port_code_base_date_time_idx ON public.ais_positions_2024_07 USING btree (port_code, base_date_time)
+(4 rows)
+
+Time: 4.295 ms
+PREPARE
+Time: 0.829 ms
+A: partition pruning OFF; existing indexes remain enabled
+SET
+Time: 0.036 ms
+                                                                                                       QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=4822.51..4822.52 rows=1 width=8) (actual time=1.442..1.442 rows=1.00 loops=1)
+   Buffers: shared read=20
+   ->  Append  (cost=0.56..4524.44 rows=119228 width=0) (actual time=0.570..1.391 rows=2681.00 loops=1)
+         Buffers: shared read=20
+         ->  Index Only Scan using ais_positions_2024_06_port_code_base_date_time_idx on ais_positions_2024_06 ais_positions_1  (cost=0.56..1267.56 rows=38533 width=0) (actual time=0.114..0.114 rows=0.00 loops=1)
+               Index Cond: ((port_code = $1) AND (base_date_time >= $2) AND (base_date_time < $3))
+               Heap Fetches: 0
+               Index Searches: 1
+               Buffers: shared read=4
+         ->  Index Only Scan using ais_positions_2024_07_port_code_base_date_time_idx on ais_positions_2024_07 ais_positions_2  (cost=0.56..1337.48 rows=40574 width=0) (actual time=0.455..0.960 rows=2681.00 loops=1)
+               Index Cond: ((port_code = $1) AND (base_date_time >= $2) AND (base_date_time < $3))
+               Heap Fetches: 0
+               Index Searches: 1
+               Buffers: shared read=12
+         ->  Index Only Scan using ais_positions_2024_08_port_code_base_date_time_idx on ais_positions_2024_08 ais_positions_3  (cost=0.56..1323.26 rows=40120 width=0) (actual time=0.236..0.236 rows=0.00 loops=1)
+               Index Cond: ((port_code = $1) AND (base_date_time >= $2) AND (base_date_time < $3))
+               Heap Fetches: 0
+               Index Searches: 1
+               Buffers: shared read=4
+         ->  Seq Scan on ais_positions_default ais_positions_4  (cost=0.00..0.00 rows=1 width=0) (actual time=0.001..0.001 rows=0.00 loops=1)
+               Filter: ((base_date_time >= $2) AND (base_date_time < $3) AND ((port_code)::text = $1))
+ Settings: plan_cache_mode = 'force_generic_plan', enable_partition_pruning = 'off'
+ Planning:
+   Buffers: shared hit=30 read=10
+ Planning Time: 0.726 ms
+ Execution Time: 1.452 ms
+(26 rows)
+
+Time: 2.305 ms
+DEALLOCATE
+Time: 0.041 ms
+B: partition pruning ON; composite B-tree index eligible
+SET
+Time: 0.024 ms
+PREPARE
+Time: 0.031 ms
+                                                                                                       QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=4822.51..4822.52 rows=1 width=8) (actual time=0.210..0.210 rows=1.00 loops=1)
+   Buffers: shared hit=12
+   ->  Append  (cost=0.56..4524.44 rows=119228 width=0) (actual time=0.009..0.160 rows=2681.00 loops=1)
+         Buffers: shared hit=12
+         Subplans Removed: 3
+         ->  Index Only Scan using ais_positions_2024_07_port_code_base_date_time_idx on ais_positions_2024_07 ais_positions_1  (cost=0.56..1337.48 rows=40574 width=0) (actual time=0.009..0.083 rows=2681.00 loops=1)
+               Index Cond: ((port_code = $1) AND (base_date_time >= $2) AND (base_date_time < $3))
+               Heap Fetches: 0
+               Index Searches: 1
+               Buffers: shared hit=12
+ Settings: plan_cache_mode = 'force_generic_plan'
+ Planning:
+   Buffers: shared hit=3
+ Planning Time: 0.062 ms
+ Execution Time: 0.217 ms
+(15 rows)
+
+Time: 0.324 ms
+DEALLOCATE
+Time: 0.022 ms
+B spatial: GiST-eligible narrow polygon query in July partition
+                                                                                                                                                                                                                                 QUERY PLAN
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=20.95..20.96 rows=1 width=8) (actual time=56.733..56.733 rows=1.00 loops=1)
+   Buffers: shared hit=242 read=525
+   ->  Index Scan using ais_positions_2024_07_geom_idx on ais_positions_2024_07 ais_positions  (cost=0.42..20.95 rows=1 width=0) (actual time=2.150..56.714 rows=723.00 loops=1)
+         Index Cond: ((geom && '0103000020E6100000010000000500000085EB51B81E8D5DC048E17A14AED7404085EB51B81E8D5DC0295C8FC2F5D8404014AE47E17A8C5DC0295C8FC2F5D8404014AE47E17A8C5DC048E17A14AED7404085EB51B81E8D5DC048E17A14AED74040'::geometry) AND (geom @ '0103000020E6100000010000000500000085EB51B81E8D5DC048E17A14AED7404085EB51B81E8D5DC0295C8FC2F5D8404014AE47E17A8C5DC0295C8FC2F5D8404014AE47E17A8C5DC048E17A14AED7404085EB51B81E8D5DC048E17A14AED74040'::geometry))
+         Filter: ((base_date_time >= '2024-07-01 00:00:00+00'::timestamp with time zone) AND (base_date_time < '2024-08-01 00:00:00+00'::timestamp with time zone) AND ((port_code)::text = 'USLAX'::text) AND st_within(geom, '0103000020E6100000010000000500000085EB51B81E8D5DC048E17A14AED7404085EB51B81E8D5DC0295C8FC2F5D8404014AE47E17A8C5DC0295C8FC2F5D8404014AE47E17A8C5DC048E17A14AED7404085EB51B81E8D5DC048E17A14AED74040'::geometry))
+         Rows Removed by Filter: 4
+         Index Searches: 1
+         Buffers: shared hit=242 read=525
+ Settings: plan_cache_mode = 'force_generic_plan'
+ Planning:
+   Buffers: shared hit=108 read=24
+ Planning Time: 50.549 ms
+ Execution Time: 56.867 ms
+(13 rows)
+
+Time: 109.317 ms
+C baseline: July one-hour range without a useful time-only index
+                                                                                            QUERY PLAN
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=1156.27..1156.28 rows=1 width=8) (actual time=9.488..9.488 rows=1.00 loops=1)
+   Buffers: shared hit=29 read=90
+   ->  Index Only Scan using ais_positions_2024_07_port_code_base_date_time_idx on ais_positions_2024_07  (cost=0.56..1069.38 rows=34757 width=0) (actual time=0.431..8.894 rows=32482.00 loops=1)
+         Index Cond: ((base_date_time >= '2024-07-01 12:00:00+00'::timestamp with time zone) AND (base_date_time < '2024-07-01 13:00:00+00'::timestamp with time zone))
+         Heap Fetches: 0
+         Index Searches: 7
+         Buffers: shared hit=29 read=90
+ Settings: plan_cache_mode = 'force_generic_plan'
+ Planning Time: 0.025 ms
+ Execution Time: 9.492 ms
+(10 rows)
+
+Time: 9.617 ms
+C BRIN: create a temporary-for-this-run index on the same July table
+BEGIN
+Time: 0.033 ms
+CREATE INDEX
+Time: 2005.350 ms (00:02.005)
+ brin_size
+-----------
+ 216 kB
+(1 row)
+
+Time: 0.170 ms
+C optimizer choice after adding BRIN (may still choose B-tree)
+                                                                                            QUERY PLAN
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=1156.27..1156.28 rows=1 width=8) (actual time=1.599..1.599 rows=1.00 loops=1)
+   Buffers: shared hit=114
+   ->  Index Only Scan using ais_positions_2024_07_port_code_base_date_time_idx on ais_positions_2024_07  (cost=0.56..1069.38 rows=34757 width=0) (actual time=0.051..0.993 rows=32482.00 loops=1)
+         Index Cond: ((base_date_time >= '2024-07-01 12:00:00+00'::timestamp with time zone) AND (base_date_time < '2024-07-01 13:00:00+00'::timestamp with time zone))
+         Heap Fetches: 0
+         Index Searches: 7
+         Buffers: shared hit=114
+ Settings: plan_cache_mode = 'force_generic_plan'
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.227 ms
+ Execution Time: 1.606 ms
+(12 rows)
+
+Time: 1.978 ms
+C forced bitmap path to expose BRIN lossiness; compare buffers and rechecks
+SET
+Time: 0.251 ms
+SET
+Time: 0.022 ms
+SET
+Time: 0.022 ms
+                                                                                  QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=110468.58..110468.59 rows=1 width=8) (actual time=89.408..89.410 rows=1.00 loops=1)
+   Buffers: shared hit=53 read=11824
+   ->  Bitmap Heap Scan on ais_positions_2024_07  (cost=104.83..110381.69 rows=34757 width=0) (actual time=0.571..88.709 rows=32482.00 loops=1)
+         Recheck Cond: ((base_date_time >= '2024-07-01 12:00:00+00'::timestamp with time zone) AND (base_date_time < '2024-07-01 13:00:00+00'::timestamp with time zone))
+         Rows Removed by Index Recheck: 737149
+         Heap Blocks: lossy=11840
+         Buffers: shared hit=53 read=11824
+         ->  Bitmap Index Scan on atlas_benchmark_brin_2024_07  (cost=0.00..96.14 rows=37478 width=0) (actual time=0.307..0.307 rows=118400.00 loops=1)
+               Index Cond: ((base_date_time >= '2024-07-01 12:00:00+00'::timestamp with time zone) AND (base_date_time < '2024-07-01 13:00:00+00'::timestamp with time zone))
+               Index Searches: 1
+               Buffers: shared hit=37
+ Settings: plan_cache_mode = 'force_generic_plan', enable_indexscan = 'off', enable_indexonlyscan = 'off', enable_seqscan = 'off'
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.016 ms
+ Execution Time: 89.422 ms
+(16 rows)
+
+Time: 89.543 ms
+ROLLBACK
+Time: 0.683 ms
+RESET
+Time: 0.026 ms
+The BRIN index was rolled back; no persistent index was added.

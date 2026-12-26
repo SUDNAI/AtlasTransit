@@ -1,0 +1,16 @@
+Cleared 4 cache keys in Redis database 1.
+playback first_pass: 16 requests
+playback repeat: 16 requests
+overview first_pass: 16 requests
+overview repeat: 16 requests
+track first_pass: 16 requests
+track repeat: 16 requests
+
+| Endpoint | Phase | N | QPS | P50 ms | P95 ms | P99 ms | Error % |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| playback | first_pass | 16 | 205.56 | 15.39 | 30.21 | 30.21 | 0.0 |
+| playback | repeat | 16 | 680.36 | 5.61 | 6.88 | 6.88 | 0.0 |
+| overview | first_pass | 16 | 621.48 | 4.56 | 11.77 | 11.77 | 0.0 |
+| overview | repeat | 16 | 1604.63 | 2.25 | 3.05 | 3.05 | 0.0 |
+| track | first_pass | 16 | 464.23 | 4.66 | 19.78 | 19.78 | 0.0 |
+| track | repeat | 16 | 1116.03 | 3.31 | 4.07 | 4.07 | 0.0 |

@@ -1,0 +1,434 @@
+/* ==========================================================================
+   AtlasTransit — 16-bit Pixel Port Tycoon Dual-Theme (OpenTTD / GBA Harbor)
+   Strictly scoped under :root[data-theme="pixel"] so default "hydro" is intact.
+   ========================================================================== */
+
+:root[data-theme="pixel"] {
+  /* Navigation & Instrument Rail */
+  --surface-topbar: #16263D;
+  --surface-topbar-hover: #213A5C;
+  --ink-topbar: #F7F1E1;
+  --ink-topbar-muted: #B9CBE0;
+
+  /* Warm Parchment / Harbor Tycoon Surfaces */
+  --surface-canvas: #E9DFC6;
+  --surface-panel: #F7F1E1;
+  --surface-subtle: #EDE4CC;
+  --surface-elevated: #FBF7EC;
+  --surface-ocean: #3B8AB8;
+
+  /* High-Contrast Retro Inks */
+  --ink-primary: #142238;
+  --ink-secondary: #2F435E;
+  --ink-muted: #526278;
+
+  /* Hard Pixel Borders */
+  --border-hairline: #142238;
+  --border-strong: #142238;
+
+  /* Accents & Port Colors (16-bit Sunny Harbor) */
+  --accent-primary: #1A659E;
+  --accent-primary-hover: #134C78;
+  --accent-primary-soft: #D7EBF7;
+
+  --port-uslax: #1A659E;
+  --port-usnyc: #D95E26;
+  --port-ushou: #2E8B57;
+
+  --cat-cargo: #1A7FA6;
+  --cat-tanker: #D93829;
+  --cat-passenger: #7A4E9D;
+  --cat-tug: #E89F24;
+  --cat-fishing: #2E8B57;
+  --cat-pleasure: #4A82B5;
+  --cat-other: #5F7182;
+
+  /* Elevation = Hard Stepped Shadows */
+  --shadow-floating: 3px 3px 0 #142238;
+  --shadow-drawer: -3px 0 0 #142238;
+
+  /* Pixel Display Font (digits, codes, clocks, KPIs, brand) */
+  --font-pixel: "Silkscreen", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Zero rounding for crisp pixels */
+  --radius-sm: 0px;
+  --radius-md: 0px;
+}
+
+/* Global typography accents — keep crisp CJK sans-serif for dense Chinese copy */
+:root[data-theme="pixel"] .mono,
+:root[data-theme="pixel"] .brand-name,
+:root[data-theme="pixel"] .kpi-value,
+:root[data-theme="pixel"] .local-clock-primary,
+:root[data-theme="pixel"] .job-count-pill,
+:root[data-theme="pixel"] .lag-badge,
+:root[data-theme="pixel"] .theme-toggle-btn {
+  font-family: var(--font-pixel);
+  letter-spacing: -0.02em;
+}
+
+:root[data-theme="pixel"] ::selection {
+  background: #F7C948;
+  color: #142238;
+}
+
+/* Crisp square scrollbars */
+:root[data-theme="pixel"] ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+:root[data-theme="pixel"] ::-webkit-scrollbar-track {
+  background: #E2D5B7;
+  border-left: 2px solid #142238;
+}
+
+:root[data-theme="pixel"] ::-webkit-scrollbar-thumb {
+  background: #1A659E;
+  border: 2px solid #142238;
+  border-radius: 0;
+}
+
+:root[data-theme="pixel"] ::-webkit-scrollbar-thumb:hover {
+  background: #2480C4;
+}
+
+/* Topbar */
+:root[data-theme="pixel"] .topbar {
+  background: #16263D !important;
+  border-bottom: 3px solid #0C1726 !important;
+  box-shadow: 0 2px 0 #5EC2DC inset;
+}
+
+:root[data-theme="pixel"] .brand-mark {
+  image-rendering: pixelated;
+  filter: drop-shadow(1px 1px 0 #0C1726);
+}
+
+:root[data-theme="pixel"] .nav-link.active::after {
+  height: 3px;
+  background: #F7C948 !important;
+}
+
+:root[data-theme="pixel"] .tb-icon-btn,
+:root[data-theme="pixel"] .port-dd-btn,
+:root[data-theme="pixel"] .tb-mode-seg,
+:root[data-theme="pixel"] .mode-switch,
+:root[data-theme="pixel"] .user-pill,
+:root[data-theme="pixel"] .login-btn,
+:root[data-theme="pixel"] .logout-btn,
+:root[data-theme="pixel"] .theme-toggle-btn {
+  border-radius: 0 !important;
+  border: 2px solid #0C1726 !important;
+  box-shadow: 2px 2px 0 #0C1726;
+}
+
+:root[data-theme="pixel"] .tb-mode-seg {
+  background: #102033 !important;
+}
+
+:root[data-theme="pixel"] .tb-seg-btn {
+  border-radius: 0 !important;
+}
+
+:root[data-theme="pixel"] .tb-seg-btn.active {
+  background: #F7C948 !important;
+  color: #142238 !important;
+  font-weight: 700;
+  box-shadow: none !important;
+}
+
+:root[data-theme="pixel"] .theme-toggle-btn {
+  background: #F7C948 !important;
+  color: #142238 !important;
+  font-weight: 700;
+}
+
+:root[data-theme="pixel"] .theme-toggle-btn:hover {
+  background: #FFE07D !important;
+}
+
+:root[data-theme="pixel"] .job-count-pill {
+  border-radius: 0 !important;
+  border: 1px solid #0C1726;
+}
+
+/* Panels, Cards, Drawers, Popovers */
+:root[data-theme="pixel"] .panel,
+:root[data-theme="pixel"] .kpi-card,
+:root[data-theme="pixel"] .metric-card,
+:root[data-theme="pixel"] .sl-pill,
+:root[data-theme="pixel"] .meta-list,
+:root[data-theme="pixel"] .source-popover,
+:root[data-theme="pixel"] .vessel-drawer,
+:root[data-theme="pixel"] .land-drawer,
+:root[data-theme="pixel"] .playback-timeline,
+:root[data-theme="pixel"] .geofence-action-bar,
+:root[data-theme="pixel"] .toast-item,
+:root[data-theme="pixel"] .auth-card {
+  border-radius: 0 !important;
+  border: 2px solid #142238 !important;
+  background: #F7F1E1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: 3px 3px 0 #142238 !important;
+}
+
+:root[data-theme="pixel"] .playback-sidebar {
+  background: #F7F1E1 !important;
+  border-right: 3px solid #142238 !important;
+}
+
+:root[data-theme="pixel"] .sidebar-tab.active,
+:root[data-theme="pixel"] .metric-tab.active {
+  background: #1A659E !important;
+  color: #F7F1E1 !important;
+}
+
+:root[data-theme="pixel"] .metric-card,
+:root[data-theme="pixel"] .sl-pill,
+:root[data-theme="pixel"] .meta-list {
+  background: #EFE6CE !important;
+  box-shadow: 2px 2px 0 #142238 !important;
+}
+
+/* Buttons, Inputs, Selects */
+:root[data-theme="pixel"] .btn,
+:root[data-theme="pixel"] .chip,
+:root[data-theme="pixel"] .metric-tabs,
+:root[data-theme="pixel"] .lag-badge,
+:root[data-theme="pixel"] .badge,
+:root[data-theme="pixel"] input:not([type="checkbox"]):not([type="range"]),
+:root[data-theme="pixel"] select,
+:root[data-theme="pixel"] textarea {
+  border-radius: 0 !important;
+  border: 2px solid #142238 !important;
+  box-shadow: 2px 2px 0 #142238;
+}
+
+:root[data-theme="pixel"] .btn:active,
+:root[data-theme="pixel"] .rail-btn:active,
+:root[data-theme="pixel"] .theme-toggle-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #142238 !important;
+}
+
+:root[data-theme="pixel"] .btn-primary {
+  background: #1A659E !important;
+  color: #F7F1E1 !important;
+}
+
+:root[data-theme="pixel"] .btn-primary:hover {
+  background: #2379BA !important;
+}
+
+:root[data-theme="pixel"] .metric-tab {
+  border-radius: 0 !important;
+  border-right: 2px solid #142238 !important;
+  background: #F7F1E1;
+}
+
+:root[data-theme="pixel"] .metric-tab:last-child {
+  border-right: none !important;
+}
+
+:root[data-theme="pixel"] .lag-badge {
+  background: #F7C948 !important;
+  color: #142238 !important;
+  font-weight: 700;
+}
+
+/* Crisp retro map canvas */
+:root[data-theme="pixel"] canvas.maplibregl-canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+:root[data-theme="pixel"] .maplibregl-ctrl-scale {
+  background: #F7F1E1 !important;
+  border: 2px solid #142238 !important;
+  border-top: none !important;
+  color: #142238 !important;
+  font-family: var(--font-pixel) !important;
+  font-size: 9.5px !important;
+  box-shadow: 2px 2px 0 #142238;
+}
+
+:root[data-theme="pixel"] .maplibregl-ctrl-attrib {
+  background: rgba(247, 241, 225, 0.92) !important;
+  border: 2px solid #142238 !important;
+  border-radius: 0 !important;
+  color: #142238 !important;
+}
+
+/* Right Map Tool Rail — 16-bit Navy & Cyan Bevel */
+:root[data-theme="pixel"] .map-right-rail .rail-group {
+  background: #16263D !important;
+  border: 2px solid #5EC2DC !important;
+  border-radius: 0 !important;
+  backdrop-filter: none !important;
+  box-shadow: 3px 3px 0 #0C1726 !important;
+}
+
+:root[data-theme="pixel"] .map-right-rail .rail-btn {
+  border-radius: 0 !important;
+  border-bottom: 2px solid #2A4568 !important;
+  color: #F7F1E1 !important;
+}
+
+:root[data-theme="pixel"] .map-right-rail .rail-btn:hover {
+  background: #244063 !important;
+  color: #F7C948 !important;
+}
+
+:root[data-theme="pixel"] .map-right-rail .rail-btn.active {
+  background: #F7C948 !important;
+  color: #142238 !important;
+}
+
+:root[data-theme="pixel"] .map-right-rail .rail-popover {
+  background: #F7F1E1 !important;
+  border: 2px solid #142238 !important;
+  border-radius: 0 !important;
+  backdrop-filter: none !important;
+  color: #142238 !important;
+  box-shadow: 3px 3px 0 #142238 !important;
+}
+
+:root[data-theme="pixel"] .map-right-rail .bm-card {
+  border-radius: 0 !important;
+  border: 2px solid #142238 !important;
+  background: #EFE6CE !important;
+  color: #142238 !important;
+}
+
+:root[data-theme="pixel"] .map-right-rail .bm-card.active {
+  background: #1A659E !important;
+  color: #F7F1E1 !important;
+}
+
+:root[data-theme="pixel"] .map-right-rail .bm-card.active span {
+  color: #D7EBF7 !important;
+}
+
+:root[data-theme="pixel"] .map-right-rail .pop-title,
+:root[data-theme="pixel"] .map-right-rail .lg-head {
+  color: #2F435E !important;
+}
+
+:root[data-theme="pixel"] .map-right-rail .sw-dot,
+:root[data-theme="pixel"] .map-right-rail .sw-ring,
+:root[data-theme="pixel"] .map-right-rail .port-dot,
+:root[data-theme="pixel"] .port-dot,
+:root[data-theme="pixel"] .src-dot,
+:root[data-theme="pixel"] .dot {
+  border-radius: 0 !important;
+}
+
+/* Tables */
+:root[data-theme="pixel"] table th {
+  background: #16263D !important;
+  color: #F7F1E1 !important;
+  border-bottom: 2px solid #142238 !important;
+}
+
+:root[data-theme="pixel"] table td {
+  border-bottom: 1px solid #C8BFA6 !important;
+}
+
+/* Active drawer header spacing */
+:root[data-theme="pixel"] .drawer-header {
+  border-bottom: 2px solid #142238 !important;
+}
+
+:root[data-theme="pixel"] .drawer-footer {
+  border-top: 2px solid #142238 !important;
+}
+
+/* Bottleneck Focus & Semantic Cluster cues */
+:root[data-theme="pixel"] .focus-banner-pill {
+  border-radius: 0 !important;
+  border: 2px solid #142238 !important;
+  background: #F7C948 !important;
+  color: #142238 !important;
+  backdrop-filter: none !important;
+  box-shadow: 3px 3px 0 #142238 !important;
+  font-weight: 600;
+}
+
+:root[data-theme="pixel"] .focus-banner-pill button {
+  border-radius: 0 !important;
+  border: 2px solid #142238 !important;
+  background: #16263D !important;
+  color: #F7F1E1 !important;
+}
+
+:root[data-theme="pixel"] .map-right-rail .rail-btn.is-focus-active {
+  background: #D93829 !important;
+  color: #F7F1E1 !important;
+  box-shadow: none !important;
+}
+
+:root[data-theme="pixel"] .focus-toggle-chip {
+  border-radius: 0 !important;
+  border: 2px solid #142238 !important;
+  box-shadow: 1px 1px 0 #142238;
+}
+
+:root[data-theme="pixel"] .focus-toggle-chip.active {
+  background: #F7C948 !important;
+  color: #142238 !important;
+  font-weight: 700;
+}
+
+:root[data-theme="pixel"] .sw-heat {
+  border-radius: 0 !important;
+  border: 1px solid #142238;
+}
+
+/* Diagnostics Center 16-bit styling */
+:root[data-theme="pixel"] .diag-tab,
+:root[data-theme="pixel"] .port-group,
+:root[data-theme="pixel"] .episode-card,
+:root[data-theme="pixel"] .incident-card,
+:root[data-theme="pixel"] .sim-controls,
+:root[data-theme="pixel"] .sim-kpi,
+:root[data-theme="pixel"] .rec-panel,
+:root[data-theme="pixel"] .pill-btn,
+:root[data-theme="pixel"] .mini-preset,
+:root[data-theme="pixel"] .pill-info,
+:root[data-theme="pixel"] .pill-warn,
+:root[data-theme="pixel"] .constraint-badge,
+:root[data-theme="pixel"] .sev-badge {
+  border-radius: 0 !important;
+  border: 2px solid #142238 !important;
+  box-shadow: 2px 2px 0 #142238;
+}
+
+:root[data-theme="pixel"] .diag-tab.active,
+:root[data-theme="pixel"] .pill-btn.active {
+  background: #1A659E !important;
+  color: #F7F1E1 !important;
+}
+
+:root[data-theme="pixel"] .diag-banner {
+  background: #D7EBF7 !important;
+}
+
+:root[data-theme="pixel"] .toc-banner,
+:root[data-theme="pixel"] .funnel-card.is-constraint {
+  background: #FDF3D0 !important;
+}
+
+:root[data-theme="pixel"] .episode-card,
+:root[data-theme="pixel"] .incident-card,
+:root[data-theme="pixel"] .sim-controls,
+:root[data-theme="pixel"] .sim-kpi,
+:root[data-theme="pixel"] .rec-panel {
+  background: #EFE6CE !important;
+}
+
+:root[data-theme="pixel"] .fc-bar-wrap,
+:root[data-theme="pixel"] .fc-bar {
+  border-radius: 0 !important;
+}

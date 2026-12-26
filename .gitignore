@@ -1,0 +1,64 @@
+# macOS & External Volume Artifacts
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# Backend / Java / Maven
+backend/target/
+*.jar
+*.war
+*.log
+backend/exports/
+exports/
+
+# Frontend / Node
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Python ETL
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# IDE
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# Large & Temporary Data Safety
+*.zst
+*.zip
+*.parquet
+*.part
+*.chunk
+demo_subset.sql.gz
+demo_subset.sql.gz.manifest.json
+
+# Private configuration, generated data and local notes
+.env.*
+!.env.example
+!frontend/.env.development
+.demo/
+docs/INTERVIEW_QA.md
+*.pem
+*.key
+*.p12
+*.pfx
+*.dump
+*.sql.gz
+!scripts/etl/seed_sample.sql.gz
+*.sql.gz.tmp
+*.sql.gz.manifest.json
+/data/raw/
+/atlas-transit-data/

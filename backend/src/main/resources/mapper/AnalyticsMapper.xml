@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sunday.ais.analytics.AnalyticsMapper">
+  <select id="selectLoadedRange" resultType="map">
+    SELECT MIN(data_date) AS first_date, MAX(data_date) AS last_date
+    FROM etl_file_checkpoint WHERE status = 'COMPLETED'
+  </select>
+
+  <select id="selectPositionRange" resultType="map">
+    SELECT
+      (SELECT base_date_time FROM ais_positions WHERE port_code = #{portCode}
+       ORDER BY base_date_time ASC LIMIT 1) AS first_time,
+      (SELECT base_date_time FROM ais_positions WHERE port_code = #{portCode}
+       ORDER BY base_date_time DESC LIMIT 1) AS last_time
+  </select>
+
+  <select id="selectVesselProfiles" resultType="map">
+    SELECT mmsi, vessel_category, draft FROM vessels
+  </select>
+
+  <select id="scanPositions" resultType="map">
+    SELECT p.mmsi, p.base_date_time, p.sog, zone.zone_type
+    FROM ais_positions p
+    LEFT JOIN LATERAL (
+      SELECT z.zone_type FROM port_zones z
+      WHERE z.port_code = #{portCode} AND ST_Within(p.geom, z.geom)
+      ORDER BY CASE z.zone_type
+        WHEN 'BERTH_AREA' THEN 1 WHEN 'ANCHORAGE' THEN 2
+        WHEN 'PORT_BOUNDARY' THEN 3 ELSE 4 END, z.id
+      LIMIT 1
+    ) zone ON TRUE
+    WHERE p.port_code = #{portCode}
+      AND p.base_date_time &gt;= #{start}
+      AND p.base_date_time &lt; #{end}
+    ORDER BY p.mmsi, p.base_date_time
+  </select>
+
+  <insert id="upsertPortCall">
+    INSERT INTO port_calls (port_code, mmsi, vessel_category, entered_at, exited_at,
+      anchorage_wait_min, berth_stay_min, total_stay_min, stay_type, point_count, max_draft)
+    VALUES (#{portCode}, #{mmsi}, #{category}, #{call.enteredAt}, #{call.exitedAt},
+      #{call.anchorageWaitMin}, #{call.berthStayMin}, #{call.totalStayMin},
+      #{call.stayType}, #{call.pointCount}, #{draft})
+    ON CONFLICT (port_code, mmsi, entered_at) DO UPDATE SET
+      vessel_category = EXCLUDED.vessel_category,
+      exited_at = EXCLUDED.exited_at,
+      anchorage_wait_min = EXCLUDED.anchorage_wait_min,
+      berth_stay_min = EXCLUDED.berth_stay_min,
+      total_stay_min = EXCLUDED.total_stay_min,
+      stay_type = EXCLUDED.stay_type,
+      point_count = EXCLUDED.point_count,
+      max_draft = EXCLUDED.max_draft
+  </insert>
+
+  <delete id="deleteOverlappingPortCalls">
+    DELETE FROM port_calls WHERE port_code = #{portCode}
+      AND entered_at &lt; #{end} AND exited_at &gt;= #{start}
+  </delete>
+
+  <select id="selectCallDailyStats" resultType="map">
+    SELECT COUNT(*) FILTER (WHERE entered_at &gt;= #{start} AND entered_at &lt; #{end}) AS arrivals,
+      COUNT(*) FILTER (WHERE exited_at &gt;= #{start} AND exited_at &lt; #{end}) AS departures,
+      COALESCE(AVG(anchorage_wait_min) FILTER (
+        WHERE entered_at &gt;= #{start} AND entered_at &lt; #{end}), 0) AS avg_wait
+    FROM port_calls
+    WHERE port_code = #{portCode}
+      AND ((entered_at &gt;= #{start} AND entered_at &lt; #{end})
+        OR (exited_at &gt;= #{start} AND exited_at &lt; #{end}))
+  </select>
+
+  <select id="selectBaselineWait" resultType="double">
+    SELECT baseline_wait_min FROM ports WHERE port_code = #{portCode}
+  </select>
+
+  <insert id="upsertDailyMetrics">
+    INSERT INTO port_daily_metrics (port_code, metric_date, active_vessels,
+      anchored_vessels, berthed_vessels, arrivals, departures,
+      avg_anchorage_wait_min, congestion_index, type_breakdown)
+    VALUES (#{portCode}, #{date}, #{active}, #{anchored}, #{berthed}, #{arrivals},
+      #{departures}, #{avgWait}, #{index}, CAST(#{typeBreakdown} AS jsonb))
+    ON CONFLICT (port_code, metric_date) DO UPDATE SET
+      active_vessels = EXCLUDED.active_vessels,
+      anchored_vessels = EXCLUDED.anchored_vessels,
+      berthed_vessels = EXCLUDED.berthed_vessels,
+      arrivals = EXCLUDED.arrivals,
+      departures = EXCLUDED.departures,
+      avg_anchorage_wait_min = EXCLUDED.avg_anchorage_wait_min,
+      congestion_index = EXCLUDED.congestion_index,
+      type_breakdown = EXCLUDED.type_breakdown,
+      computed_at = NOW()
+  </insert>
+
+  <select id="selectOverview" resultType="map">
+    SELECT p.port_code, p.name_zh,
+      (SELECT COUNT(*) FROM port_calls c WHERE c.port_code = p.port_code
+        AND c.entered_at &gt;= (CAST(#{start} AS date)::timestamp AT TIME ZONE 'UTC')
+        AND c.entered_at &lt; ((CAST(#{end} AS date) + INTERVAL '1 day') AT TIME ZONE 'UTC')) AS total_port_calls,
+      COALESCE(ROUND(AVG(m.active_vessels)::numeric, 1), 0) AS avg_daily_active_vessels,
+      COALESCE(ROUND(AVG(m.anchored_vessels)::numeric, 1), 0) AS avg_anchored_vessels,
+      COALESCE(ROUND(AVG(m.avg_anchorage_wait_min)::numeric, 1), 0) AS avg_anchorage_wait_min,
+      COALESCE(ROUND(AVG(m.congestion_index)::numeric, 1), 0) AS avg_congestion_index,
+      (SELECT x.metric_date FROM port_daily_metrics x
+        WHERE x.port_code = p.port_code AND x.metric_date BETWEEN #{start} AND #{end}
+        ORDER BY x.congestion_index DESC, x.metric_date ASC LIMIT 1) AS peak_congestion_date,
+      COALESCE((SELECT x.congestion_index FROM port_daily_metrics x
+        WHERE x.port_code = p.port_code AND x.metric_date BETWEEN #{start} AND #{end}
+        ORDER BY x.congestion_index DESC, x.metric_date ASC LIMIT 1), 0) AS peak_congestion_index
+    FROM ports p LEFT JOIN port_daily_metrics m ON m.port_code = p.port_code
+      AND m.metric_date BETWEEN #{start} AND #{end}
+    GROUP BY p.port_code, p.name_zh
+    ORDER BY p.port_code
+  </select>
+
+  <select id="selectDaily" resultType="map">
+    SELECT metric_date, active_vessels, anchored_vessels, berthed_vessels,
+      arrivals, departures, avg_anchorage_wait_min, congestion_index,
+      type_breakdown::text AS type_breakdown
+    FROM port_daily_metrics
+    WHERE port_code = #{portCode} AND metric_date BETWEEN #{start} AND #{end}
+    ORDER BY metric_date
+  </select>
+
+  <sql id="callFilters">
+    c.port_code = #{portCode} AND c.entered_at &gt;= #{start} AND c.entered_at &lt; #{end}
+    <if test="stayType != null">AND c.stay_type = #{stayType}</if>
+    <if test="category != null">AND c.vessel_category = #{category}</if>
+  </sql>
+
+  <select id="countPortCalls" resultType="long">
+    SELECT COUNT(*) FROM port_calls c WHERE <include refid="callFilters"/>
+  </select>
+
+  <select id="selectPortCalls" resultType="map">
+    SELECT c.id, c.port_code, c.mmsi, v.vessel_name, c.vessel_category,
+      c.entered_at, c.exited_at, c.anchorage_wait_min, c.berth_stay_min,
+      c.total_stay_min, c.stay_type, c.max_draft
+    FROM port_calls c LEFT JOIN vessels v ON v.mmsi = c.mmsi
+    WHERE <include refid="callFilters"/>
+    ORDER BY
+      <choose>
+        <when test="sortBy == 'anchorageWaitMin'">c.anchorage_wait_min</when>
+        <when test="sortBy == 'berthStayMin'">c.berth_stay_min</when>
+        <otherwise>c.entered_at</otherwise>
+      </choose>
+      <choose><when test="sortDir == 'asc'">ASC</when><otherwise>DESC</otherwise></choose>,
+      c.id ASC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+</mapper>

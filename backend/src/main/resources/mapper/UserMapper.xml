@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sunday.ais.auth.UserMapper">
+  <select id="findByAccount" resultType="map">
+    SELECT id, username, email, password_hash, role FROM users
+    WHERE username = #{account} OR LOWER(email) = LOWER(#{account}) LIMIT 1
+  </select>
+  <select id="findById" resultType="map">
+    SELECT id, username, email, role FROM users WHERE id = #{id}
+  </select>
+  <select id="existsUsernameOrEmail" resultType="boolean">
+    SELECT EXISTS(SELECT 1 FROM users WHERE username = #{username} OR email = #{email})
+  </select>
+  <select id="insertUser" resultType="long" affectData="true" flushCache="true">
+    INSERT INTO users(username, email, password_hash, role)
+    VALUES (#{username}, #{email}, #{passwordHash}, 'ANALYST') RETURNING id
+  </select>
+</mapper>

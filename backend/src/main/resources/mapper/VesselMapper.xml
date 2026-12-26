@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sunday.ais.vessel.VesselMapper">
+    <sql id="searchCriteria">
+        WHERE 1 = 1
+        <if test="q != null">
+            AND (
+                v.vessel_name ILIKE #{namePattern}
+                <if test="mmsiPattern != null">
+                    OR v.mmsi::text LIKE #{mmsiPattern}
+                </if>
+                OR UPPER(v.imo) = UPPER(#{q})
+            )
+        </if>
+        <if test="category != null">AND v.vessel_category = #{category}</if>
+        <if test="portCode != null">
+            AND EXISTS (
+                SELECT 1 FROM ais_positions p
+                WHERE p.mmsi = v.mmsi AND p.port_code = #{portCode}
+            )
+        </if>
+    </sql>
+
+    <select id="countVessels" resultType="long">
+        SELECT COUNT(*) FROM vessels v
+        <include refid="searchCriteria"/>
+    </select>
+
+    <select id="searchVessels" resultType="map">
+        SELECT v.mmsi, v.vessel_name, v.imo, v.call_sign, v.vessel_type,
+               v.vessel_category, v.length, v.width, v.draft, v.last_seen_at
+        FROM vessels v
+        <include refid="searchCriteria"/>
+        ORDER BY v.last_seen_at DESC NULLS LAST, v.mmsi
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="selectVessel" resultType="map">
+        SELECT mmsi, vessel_name, imo, call_sign, vessel_type,
+               vessel_category, length, width, draft, cargo, transceiver,
+               last_seen_at
+        FROM vessels
+        WHERE mmsi = #{mmsi}
+    </select>
+
+    <select id="selectTrack" resultType="map">
+        WITH source_points AS (
+            SELECT geom, base_date_time, port_code
+            FROM ais_positions
+            WHERE mmsi = #{mmsi}
+              AND base_date_time &gt;= #{start}
+              AND base_date_time &lt; #{end}
+            <if test="portCode != null">AND port_code = #{portCode}</if>
+        ), assembled AS (
+            SELECT COUNT(*) AS raw_point_count,
+                   ST_MakeLine(geom ORDER BY base_date_time, port_code) AS line
+            FROM source_points
+        ), simplified AS (
+            SELECT raw_point_count,
+                   CASE WHEN #{tolerance} &gt; 0 AND raw_point_count &gt; 1
+                        THEN ST_SimplifyPreserveTopology(line, #{tolerance})
+                        ELSE line END AS line
+            FROM assembled
+        )
+        SELECT raw_point_count,
+               COALESCE(ST_NPoints(line), 0) AS simplified_point_count,
+               ST_AsGeoJSON(line) AS geometry_json
+        FROM simplified
+    </select>
+
+    <select id="selectTelemetry" resultType="map">
+        WITH ordered AS (
+            SELECT base_date_time, sog, cog, heading, nav_status,
+                   ROW_NUMBER() OVER (ORDER BY base_date_time, port_code) AS rn,
+                   COUNT(*) OVER () AS total
+            FROM ais_positions
+            WHERE mmsi = #{mmsi}
+              AND base_date_time &gt;= #{start}
+              AND base_date_time &lt; #{end}
+            <if test="portCode != null">AND port_code = #{portCode}</if>
+        ), bucketed AS (
+            SELECT *, CASE WHEN total &lt;= 240 THEN rn - 1
+                           ELSE floor((rn - 1)::numeric * 239 / (total - 1))
+                      END AS sample_bucket
+            FROM ordered
+        )
+        SELECT base_date_time, sog, cog, heading, nav_status
+        FROM (
+            SELECT DISTINCT ON (sample_bucket)
+                   base_date_time, sog, cog, heading, nav_status, rn
+            FROM bucketed
+            ORDER BY sample_bucket, rn
+        ) sampled
+        ORDER BY rn
+    </select>
+
+    <select id="selectPortCalls" resultType="map">
+        SELECT id, port_code, entered_at, exited_at,
+               anchorage_wait_min, berth_stay_min, stay_type
+        FROM port_calls
+        WHERE mmsi = #{mmsi}
+          AND entered_at &lt; #{end}
+          AND exited_at &gt; #{start}
+        <if test="portCode != null">AND port_code = #{portCode}</if>
+        ORDER BY entered_at, id
+    </select>
+</mapper>

@@ -1,0 +1,4 @@
+# Python 3.11+ for the optional local ETL tools
+psycopg2-binary==2.9.11
+zstandard==0.24.0
+tzdata==2025.2 ; sys_platform == "win32"
