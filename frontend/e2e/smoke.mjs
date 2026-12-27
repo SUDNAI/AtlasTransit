@@ -49,12 +49,23 @@ try {
   }
   try {
     await checkPort('USLAX', () => page.goto(origin + '/playback?port=USLAX&start=2024-07-01T12:00:00Z&end=2024-07-01T12:15:00Z&bucketSeconds=300', {waitUntil:'domcontentloaded'}))
-    await page.getByRole('button', {name:'暂停', exact:true}).click()
-    const slider = page.getByLabel('回放时间轴')
+    const transport = page.locator('.timeline-deck')
+    const slider = transport.getByLabel('回放时间轴')
+    const paused = transport.getByRole('button', { name: '播放', exact: true })
+    async function expectFrame(index, progress) {
+      await paused.waitFor()
+      await transport.locator('.frame-idx').filter({hasText: '帧 ' + index + '/3'}).waitFor()
+      assert.equal(await slider.inputValue(), String(progress))
+      console.log('OK paused frame', index, 'slider', progress)
+    }
+    // Verify each transition before sending another key. Use native keyboard
+    // activation so a map layout change cannot redirect a pointer click.
+    await transport.getByRole('button', {name:'暂停', exact:true}).press('Enter')
+    await paused.waitFor()
     await slider.press('Home')
-    await page.getByLabel('下一时间桶').click()
-    await page.locator('.frame-idx').filter({hasText:'帧 2/3'}).waitFor()
-    assert.equal(await slider.inputValue(), '500')
+    await expectFrame(1, 0)
+    await transport.getByLabel('下一时间桶').press('Enter')
+    await expectFrame(2, 500)
     for (const code of ['USNYC','USHOU']) {
       await page.getByTitle('切换目标港口').click()
       await checkPort(code, () => page.getByRole('menu').getByRole('button').filter({hasText:code}).click())
@@ -93,6 +104,9 @@ try {
     await page.screenshot({path:dir+'analytics.png',animations:'disabled'})
     console.log('PASS playback controls, port switch and three analytics cards')
   } catch (error) {
+    console.error('Timeline at failure:', await page.locator('.timeline-deck').evaluateAll(nodes =>
+      nodes.map(n => [n.querySelector('.play-btn')?.textContent, n.querySelector('.frame-idx')?.textContent,
+                      n.querySelector('input')?.value])).catch(() => []))
     await page.screenshot({path:dir+'failure.png',timeout:5000}).catch(()=>{})
     console.error('Browser errors:', errors)
     throw error
