@@ -36,14 +36,17 @@ for line, kind in zip(objects, kinds):
         counts["gzip"] += 1
         print("SQL tables", sorted(set(re.findall(rb"(?im)^INSERT INTO (\w+)", data))))
     for label, pattern in patterns.items():
-        matches = set(pattern.findall(data))
+        subject = data
+        if name == b"scripts/audit_release.py" and label == "local path":
+            subject = data.replace(rules[label], b"")
+        matches = set(pattern.findall(subject))
         matches = {m for m in matches if not m.endswith((b"@localhost.invalid", b"@example.com"))}
         # Explicit demo examples reviewed in the original snapshots.
-        if name in {b"frontend/src/api/mockAdapter.ts", b"frontend/src/components/auth/AuthModal.vue",
+        if name in {b"scripts/audit_release.py", b"frontend/src/api/mockAdapter.ts", b"frontend/src/components/auth/AuthModal.vue",
                     b"frontend/src/views/WorkspaceView.vue", b"docs/API_CONTRACT.md"}:
             matches -= {b"analyst@atlastransit.dev", b"ops@atlastransit.dev",
                         b"password: 'Password123!'", b"password = 'Password123!'"}
-        if name.endswith(b"/JwtTokenProviderTests.java"):
+        if name.endswith(b"/JwtTokenProviderTests.java") or name == b"scripts/audit_release.py":
             matches.discard(b'SECRET = "A-long-local-test-secret-with-at-least-thirty-two-bytes"')
         if matches:
             print(oid[:8].decode(), name.decode(), label, len(matches))
