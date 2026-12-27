@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="448" viewBox="0 0 1200 448" role="img" aria-labelledby="title desc">
+<title id="title">AtlasTransit · Data flow</title>
+<desc id="desc">Python imports AIS reports into monthly partitions. Replay uses time buckets while port calls use ordered fixes and geofences. Spring Boot serves both through Nginx to the web client, with Redis as a cache.</desc>
+<defs>
+  <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#77c9c4"/></marker>
+  <style>text{font-family:Arial,sans-serif;fill:#eff6fc;font-size:22px;font-weight:700}.k{font:700 15px monospace;letter-spacing:1.5px;fill:#67e1cd}.s{font:17px Arial,sans-serif;fill:#b6cada}.b{fill:#122d42;stroke:#34536a}.l{fill:none;stroke:#77c9c4;stroke-width:2.5;marker-end:url(#a)}</style>
+</defs>
+<rect width="1200" height="448" rx="12" fill="#091827"/>
+<g transform="translate(30 19)" fill="#63dbc8"><path d="M0 14h12V8h6V2h6v6h6v6h12l-6 8H6zM6 26h30v3H6z"/></g>
+<text x="86" y="42">AtlasTransit</text><text x="1170" y="40" text-anchor="end" class="k">HISTORICAL AIS / DATA FLOW</text>
+<path d="M30 64H1170" stroke="#34536a"/>
+<g class="b">
+<rect x="30" y="90" width="245" height="112" rx="8"/><rect x="30" y="274" width="245" height="130" rx="8"/>
+<rect x="333" y="90" width="266" height="130" rx="8"/><rect x="333" y="274" width="266" height="130" rx="8"/>
+<rect x="653" y="90" width="216" height="93" rx="8"/><rect x="653" y="224" width="216" height="130" rx="8" stroke="#65d7c4"/>
+<rect x="927" y="224" width="243" height="130" rx="8"/>
+</g>
+<g class="l"><path d="M152 202V274"/><path d="M275 339H333"/><path d="M275 312H304V155H333"/><path d="M599 155H626V257H653"/><path d="M599 324H653"/><path d="M869 289H927"/><path d="M761 224V183" marker-start="url(#a)"/></g>
+<text x="50" y="120" class="k">01 / INGEST</text><text x="50" y="153">NOAA · USCG</text><text x="50" y="181" class="s">AIS position reports</text>
+<text x="165" y="244" class="s">Python ETL</text>
+<text x="50" y="305" class="k">02 / STORE</text><text x="50" y="340">PostgreSQL</text><text x="50" y="366" class="s">Monthly partitions</text><text x="50" y="388" class="s">PostGIS geofences</text>
+<text x="354" y="121" class="k">03A / REPLAY</text><text x="354" y="155">Time buckets</text><text x="354" y="182" class="s">Last fix per vessel</text><text x="354" y="204" class="s">within each interval</text>
+<text x="354" y="305" class="k" style="fill:#ffc573">03B / PORT CALLS</text><text x="354" y="340">State machine</text><text x="354" y="366" class="s">Ordered fixes + zones</text><text x="354" y="388" class="s">Anchorage and berth stays</text>
+<text x="673" y="122">Redis</text><text x="673" y="151" class="s">Optional cache</text>
+<text x="673" y="257" class="k">04 / API</text><text x="673" y="292">Spring Boot</text><text x="673" y="321" class="s">Java 21 · MyBatis</text>
+<text x="948" y="257" class="k">05 / WORKBENCH</text><text x="948" y="292">Nginx · Vue 3</text><text x="948" y="321" class="s">MapLibre · ECharts</text>
+</svg>
