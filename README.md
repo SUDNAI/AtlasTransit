@@ -1,5 +1,7 @@
 # AtlasTransit · 港口轨迹回放与拥堵分析
 
+[v0.1.0 版本说明](docs/releases/v0.1.0.md) · [安全边界](SECURITY.md)
+
 [English](README.en.md) · [离线回放](docs/assets/replay.html) · [工程设计](docs/ENGINEERING.md) · [性能实验](docs/BENCHMARK.md) · [运行验收](docs/evidence/docker-2026-12-27.txt)
 
 [自动化测试与浏览器验收](docs/CI.md) · [GitHub Actions 工作流](.github/workflows/ci.yml)

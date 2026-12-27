@@ -2,13 +2,13 @@
 
 [工作流](../.github/workflows/ci.yml) · [前端用例](../frontend/tests/) · [浏览器场景](../frontend/e2e/smoke.mjs) · [复现指南](REPRODUCE.md)
 
-推送到 main、portfolio、p2-ci，提交拉取请求或手动触发时，工作流在 GitHub 托管的 Ubuntu 运行器上执行。工作流仅申请仓库内容读取权限，无需连接个人数据库或配置云服务密钥。仓库当前的本机验收记录与 GitHub 运行状态分开维护。
+推送到 main、portfolio、p2-ci、release-v0.1.0，提交拉取请求或手动触发时，工作流在 GitHub 托管的 Ubuntu 运行器上执行。工作流仅申请仓库内容读取权限，无需连接个人数据库或配置云服务密钥。仓库当前的本机验收记录与 GitHub 运行状态分开维护。
 
 | 任务 | 检查内容 | 失败时优先排查 |
 | --- | --- | --- |
 | frontend | Node 24、npm ci、测试类型检查、Vitest、真实 API 模式生产构建 | 锁文件、依赖引擎要求、失败组件 |
 | backend | Java 21、Maven Wrapper、9 个无需数据库的测试类、Spring Boot 打包 | Surefire 报告、Maven 依赖下载 |
-| data | Python 3.12、ETL、样本摘要、重新生成 SVG 和 HTML、Compose 配置 | 样本 SHA-256、数据口径、生成物差异 |
+| data | Python 3.12、Git 历史敏感信息检查、ETL、样本摘要、重新生成 SVG 和 HTML、Compose 配置 | 样本 SHA-256、数据口径、生成物差异 |
 | browser | 前三项成功后，从源码构建隔离 Compose，核查三港 API 与 Chromium 页面操作 | 容器状态、失败截图、浏览器异常和接口状态码 |
 
 ## 快速检查

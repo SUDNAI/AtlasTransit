@@ -380,7 +380,11 @@ export function useLandPlaybackLayer() {
     registerAllPixelSprites(map)
 
     if (!map.getSource('land-corridors')) {
-      map.addSource('land-corridors', { type: 'geojson', data: EMPTY_FC as never })
+      map.addSource('land-corridors', {
+        type: 'geojson',
+        data: EMPTY_FC as never,
+        attribution: 'Roads & rail © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+      })
     }
     if (!map.getSource('land-flow-particles')) {
       map.addSource('land-flow-particles', { type: 'geojson', data: EMPTY_FC as never })
