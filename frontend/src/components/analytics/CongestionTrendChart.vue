@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import * as echarts from 'echarts'
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useThemeStore } from '../../stores/theme'
 import type { PortCode, PortDailyMetricsResponse } from '../../types/api'
 import { PORT_COLORS, PORT_LABELS } from '../../utils/format'
@@ -24,16 +24,18 @@ const metricLabels: Record<MetricKey, { title: string; unit: string }> = {
   activeVessels: { title: '日活跃船舶数', unit: '艘' },
 }
 
+// Do not drop a date just because one port is missing from the response.
+const dates = computed(() => [...new Set(Object.values(props.seriesByPort)
+  .flatMap(port => port?.series.map(day => day.metricDate) ?? []))].sort())
+
 function renderChart(): void {
   if (!chartEl.value) return
   if (!chart) {
     chart = echarts.init(chartEl.value)
   }
 
-  const baseDates =
-    props.seriesByPort.USLAX?.series.map((d) => d.metricDate) ??
-    props.seriesByPort.USNYC?.series.map((d) => d.metricDate) ??
-    []
+  const baseDates = dates.value
+  const singleDay = baseDates.length === 1
 
   const isPixel = themeStore.isPixel
   const pixelPortColors: Record<PortCode, string> = {
@@ -49,7 +51,8 @@ function renderChart(): void {
     const color = isPixel ? pixelPortColors[code] : PORT_COLORS[code]
     return {
       name: `${PORT_LABELS[code].replace(/\s*\/\s*/g, '/')} (${code})`,
-      type: 'line',
+      type: singleDay ? 'bar' : 'line',
+      barMaxWidth: 64,
       smooth: isPixel ? false : 0.18,
       showSymbol: false,
       symbol: isPixel ? 'rect' : 'circle',
@@ -99,7 +102,7 @@ function renderChart(): void {
         splitLine: { lineStyle: { color: splitColor, type: isPixel ? 'solid' : 'dashed' } },
         axisLabel: { color: ink, fontSize: 11 },
       },
-      dataZoom: [
+      dataZoom: singleDay ? [] : [
         {
           type: 'slider',
           height: 18,
@@ -146,7 +149,7 @@ onBeforeUnmount(() => {
     <div class="chart-head">
       <div>
         <h2>三港每日拥堵与负荷趋势对比</h2>
-        <p class="chart-sub">支持拖拽底部时间轴区间缩放对比波峰波谷</p>
+        <p class="chart-sub">{{ dates.length === 1 ? '仅有一天数据，按港口对比' : '支持拖拽底部时间轴区间缩放对比波峰波谷' }}</p>
       </div>
       <div class="metric-tabs" role="tablist">
         <button

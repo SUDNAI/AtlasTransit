@@ -50,9 +50,15 @@ def check_stack():
     demo.live(28081)
 
 
-def offline_runtime(revision):
+def offline_runtime(revision, browser):
     folder = ROOT / "exports" / ("runtime-" + revision)
-    for path in (folder / "app.jar", folder / "dist/index.html"):
+    dist = folder / "dist"
+    if browser:
+        # Exercise the current UI without modifying the archived runtime bundle.
+        dist = ROOT / "exports" / PROJECT / "dist"
+        ENV["VITE_API_MODE"] = "real"
+        run("npm", "--prefix", "frontend", "run", "build", "--", "--outDir", str(dist), show=True)
+    for path in (folder / "app.jar", dist / "index.html"):
         demo.require(path.is_file(), f"Missing prebuilt asset: {path}")
     images = set(run(*DOCKER, "image", "ls", "--format", "{{.Repository}}:{{.Tag}}").splitlines())
     for image in ("postgis/postgis:16-3.4", "redis:7-alpine"):
@@ -64,7 +70,7 @@ def offline_runtime(revision):
          [f"{folder}/app.jar:/app/app.jar:ro"]),
         ("frontend", ["atlastransit-seed-frontend:latest", "nginx:alpine"],
          ["nginx", "-g", "daemon off;"],
-         [f"{folder}/dist:/usr/share/nginx/html:ro", "./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro"]),
+         [f"{dist}:/usr/share/nginx/html:ro", "./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro"]),
     ]:
         image = next((ref for ref in candidates if ref in images), None)
         demo.require(image, f"Missing {name} runtime; expected one of {candidates}")
@@ -78,7 +84,10 @@ def offline_runtime(revision):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--offline", action="store_true", help="Use prebuilt P0 assets and cached runtime images")
+    parser.add_argument("--browser", action="store_true", help="Also run the local Chromium smoke test")
     args = parser.parse_args()
+    if args.browser:
+        COMPOSE.extend(["-f", "docker-compose.e2e.yml"])
     revision = run("git", "rev-parse", "--short", "HEAD")
     print(PROJECT, revision)
     demo.offline()
@@ -87,7 +96,7 @@ def main():
     demo.require(endpoint.startswith("unix://"), "Local Docker Desktop required")
     print("Docker", run(*DOCKER, "info", "--format", "{{.ServerVersion}}"))
     if args.offline:
-        offline_runtime(revision)
+        offline_runtime(revision, args.browser)
         run(*COMPOSE, "config", "-q")
     for kind in ("container", "network", "volume"):
         flags = ["-a"] if kind == "container" else []
@@ -102,6 +111,8 @@ def main():
         run(*COMPOSE, "up", "-d", *build, "--wait", "--wait-timeout", "300", show=True)
         print("Started in %.1fs" % (time.monotonic() - start))
         check_stack()
+        if args.browser:
+            run("npm", "--prefix", "frontend", "run", "test:e2e", show=True)
     except Exception:
         run(*COMPOSE, "ps", "-a", show=True)
         run(*COMPOSE, "logs", "--tail=25", "seed", "backend", show=True)

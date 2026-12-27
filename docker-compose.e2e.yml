@@ -1,0 +1,5 @@
+# Isolated test stacks only. The browser and API verifier share one proxy IP.
+services:
+  backend:
+    environment:
+      ATLAS_RATELIMIT_VISITOR_LIMIT: "120"

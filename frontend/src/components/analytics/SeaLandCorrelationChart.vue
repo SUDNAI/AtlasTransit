@@ -18,9 +18,9 @@ let chart: echarts.ECharts | null = null
 
 const lagBadgeText = computed(() => {
   const lc = props.portData?.lagCorrelation
-  if (!lc || lc.bestLagDays === null || lc.bestCorrelation === null) {
-    return '滞后相关性计算中'
-  }
+  if (props.loading) return '正在加载海陆数据'
+  if (!props.portData?.series.length) return '暂无海陆数据'
+  if (lc?.bestLagDays == null || lc.bestCorrelation == null) return '样本或变化不足，无法估算滞后相关'
   return `海→陆最佳滞后 +${lc.bestLagDays} 天 · Pearson r = ${lc.bestCorrelation.toFixed(3)}`
 })
 
@@ -82,7 +82,7 @@ function render(): void {
         name: '海运拥堵指数',
         type: 'line',
         smooth: !isPixel,
-        showSymbol: isPixel,
+        showSymbol: isPixel || series.length === 1,
         symbol: isPixel ? 'rect' : 'circle',
         symbolSize: isPixel ? 5 : 4,
         data: series.map((d) => d.seaCongestionIndex),
@@ -93,7 +93,7 @@ function render(): void {
         name: '陆路走廊拥堵指数',
         type: 'line',
         smooth: !isPixel,
-        showSymbol: isPixel,
+        showSymbol: isPixel || series.length === 1,
         symbol: isPixel ? 'rect' : 'circle',
         symbolSize: isPixel ? 5 : 4,
         data: series.map((d) => d.landCongestionIndex),

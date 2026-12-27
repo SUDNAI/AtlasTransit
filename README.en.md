@@ -2,6 +2,8 @@
 
 [简体中文](README.md) · [Offline replay](docs/assets/replay.html) · [Benchmark](docs/BENCHMARK.md) · [Docker results](docs/evidence/docker-2026-12-27.txt)
 
+[Test guide (中文)](docs/CI.md) · [GitHub Actions workflow](.github/workflows/ci.yml)
+
 **How much of a port call did a vessel spend waiting for a berth?** AtlasTransit combines historical AIS positions, speed over ground and port polygons to infer anchorage and berth stays. It covers Los Angeles / Long Beach, New York / New Jersey and Houston.
 
 ![Twelve hours of sampled AIS tracks across three US ports](docs/assets/ports.svg)
@@ -25,6 +27,12 @@ Java 21 · Spring Boot · MyBatis · PostgreSQL/PostGIS · Redis · Python · Vu
 - The historical local database held **71,536,065 positions** from June through August 2024. For a 30-minute Los Angeles query, partition pruning removed three subplans while preserving the 2,681-row count. The planner favored B-tree for a separate one-hour query. Forcing BRIN discarded 737,149 rows on recheck. [Raw plans](benchmarks/results/explain_2026-12-23.txt)
 - The [API experiment](benchmarks/results/load_2026-12-23.json) used four threads and 16 requests per endpoint per phase on one laptop. Warm caches affect the timings. The measurements cannot establish production throughput.
 - The included sample contains **52,500 positions, 1,455 vessel records and 827 inferred calls**. The [local Docker check](docs/evidence/docker-2026-12-27.txt) verified three populated sea and land frames, six corridors and four hubs per port using cached images and locally built assets. A fresh online image build remains unverified.
+
+## Dashboard in the browser
+
+![July 1, 2024 congestion by port, vessel mix and sea–land indicators](docs/assets/analytics.png)
+
+With one day of data, the dashboard compares ports with bars and flags insufficient data for lagged correlation. The browser test checks each score against the API and exercises pause, frame stepping and port switching. [Local run](docs/evidence/browser-2026-12-27.txt) · [Reproduce the 64 tests and browser checks](docs/CI.md)
 
 ## Run locally
 

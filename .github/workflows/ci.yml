@@ -1,0 +1,115 @@
+name: AtlasTransit CI
+
+on:
+  push:
+    branches: [main, portfolio, p2-ci]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atlas-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run check:tests
+      - run: npm test
+      - run: npm run build
+        env:
+          VITE_API_MODE: real
+
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Unit tests and Spring Boot packaging without a live database
+        working-directory: backend
+        run: ./mvnw -B -ntp -Dtest=AisSnapshotServiceTests,CongestionIndexTests,PortCallStateMachineTests,JwtTokenProviderTests,QueryValidationTests,DiagnosticsMathTests,DownloadProgressServiceTests,LandTrafficMathTests,CacheServiceFallbackTests package
+
+  data:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python -B -m unittest discover -s scripts/etl
+      - name: Verify seed contract and reproduce portfolio assets
+        run: |
+          python -B scripts/portfolio.py
+          git diff --exit-code -- docs/assets/ports.svg docs/assets/replay.html
+          docker compose -f docker-compose.yml -f docker-compose.e2e.yml config -q
+
+  browser:
+    needs: [frontend, backend, data]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      COMPOSE_PROJECT_NAME: atlas-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      COMPOSE_FILE: docker-compose.yml:docker-compose.e2e.yml
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install browser in ephemeral runner
+        working-directory: frontend
+        run: |
+          npm ci
+          ./node_modules/.bin/playwright-core install --with-deps chromium
+      - name: Start an isolated stack
+        run: |
+          export ATLAS_JWT_SECRET="$(openssl rand -hex 40)"
+          export ATLAS_DB_PASSWORD="$(openssl rand -hex 24)"
+          docker compose up -d --build --wait --wait-timeout 300
+      - run: python3 -B scripts/verify_demo.py --live 28081
+      - run: npm --prefix frontend run test:e2e
+      - name: Show service state on failure
+        if: failure()
+        run: docker compose ps -a
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-screenshots
+          path: exports/e2e/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Stop this run's containers
+        if: always()
+        run: docker compose stop
